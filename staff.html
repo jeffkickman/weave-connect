@@ -143,6 +143,7 @@
         <button data-tab="clock">Clock</button>
         <button data-tab="week">This week</button>
         <button data-tab="history">History</button>
+        <button data-tab="team" id="teamTab" hidden>Team hours</button>
       </nav>
 
       <section id="clock">
@@ -176,6 +177,12 @@
         <h2>Past weeks</h2>
         <p class="muted">Tap a week for the daily breakdown.</p>
         <div id="histBody"></div>
+      </section>
+
+      <section class="card" id="team" hidden>
+        <h2>Team hours</h2>
+        <p class="muted">Everyone's hours this week (Sun–Sat, Central). Lunch unpaid, breaks paid. TEST shifts are left out.</p>
+        <div id="teamBody"></div>
       </section>
     </div>
 
@@ -221,6 +228,7 @@
   <script src="receipts-core.js"></script>
   <script src="receipts.js"></script>
   <script src="notices.js"></script>
+  <script src="team-hours.js"></script>
   <script src="admin-core.js"></script>
   <script src="admin.js"></script>
   <script src="admin-more.js"></script>

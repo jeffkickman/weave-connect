@@ -186,7 +186,7 @@
     var e = me(), ps = modePs(), real = realPs();
     $('meName').textContent = e.full_name + (e.employee_id ? ' · ID ' + e.employee_id : '');
     document.querySelectorAll('[data-tab]').forEach(function (b) { b.className = b.dataset.tab === view ? 'navy' : 'ghost'; });
-    ['clock', 'week', 'history'].forEach(function (v) { $(v).hidden = v !== view; });
+    ['clock', 'week', 'history', 'team'].forEach(function (v) { $(v).hidden = v !== view; });
     var st = WT.stateOf(ps), nxt = WT.allowed(ps);
     $('status').textContent = STATUS[st] + (inTestMode() ? ' — TEST' : ''); $('status').className = 'status s-' + st;
     $('actions').innerHTML = nxt.map(function (t, i) { return '<button class="act ' + (i === 0 ? 'go big' : 'navy') + '" data-act="' + t + '">' + (inTestMode() ? 'Submit TEST ' : '') + WT.TYPES[t] + '</button>'; }).join('');
