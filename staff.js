@@ -104,7 +104,7 @@
       if (inTestMode()) rec.isTest = true;
       db.punches.push(rec); save();
       flash(WT.TYPES[rec.type] + ' saved' + (rec.isTest ? ' (TEST)' : '') + ' at ' + shortTime(rec.ts) + ' — ' + WT.locationLabel(rec));
-      render();
+      render(); emit('punched', rec);
     });
   }
 

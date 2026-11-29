@@ -14,10 +14,11 @@
   function allowed() { var s = db().session || {}; return s.token && !s.authNeeded && !s.mustChangePassword; }
   function testNow() { return !!(A.inTestMode && A.inTestMode() && (me().role !== 'admin' || db().adminTestClock)); }
   function call(b) { var s = db().session || {}; b.appKey = S.PUNCH_APP_KEY; b.sessionToken = s.token; return A.api(b); }
+  function setCards(c) { myCards = c; db().cardCache = db().cardCache || {}; db().cardCache[me().email] = c; A.save(); }
   function load() {
-    if (!allowed() || !A.endpointReady()) return; loaded = Date.now();
-    call({ action: 'receipt_list' }).then(function (j) {
-      if (j.ok) { items = j.items || []; if (j.jobs && j.jobs.length) jobs = j.jobs; myCards = j.my_cards || []; unsupported = false; }
+    if (!allowed() || !A.endpointReady()) return Promise.resolve(); loaded = Date.now();
+    return call({ action: 'receipt_list' }).then(function (j) {
+      if (j.ok) { items = j.items || []; if (j.jobs && j.jobs.length) jobs = j.jobs; setCards(j.my_cards || []); unsupported = false; }
       else if (/Unknown action/i.test(j.error || '')) unsupported = true;
       else if (j.authError) A.authLost();
       if (open) draw();
@@ -116,7 +117,7 @@
       if (j.ok) {
         db().cardPref[me().email] = { payment_type: f.payment_type, card_id: f.card_id, card_last4: R.last4(f.card_last4), paid_with: f.paid_with }; db().cardDrafts[me().email] = blank(); A.save();
         photos = []; filled = {}; reviewed = false; ocrRaw = '';
-        if (j.my_cards) myCards = j.my_cards;
+        if (j.my_cards) setCards(j.my_cards);
         var id = (j.item && j.item.receipt_id) || '';
         status = 'Saved. Receipt ID ' + id + (j.item && j.item.is_test ? ' (TEST)' : '') + (j.card_note ? ' — ' + j.card_note : '');
         unsupported = false; if (j.jobs && j.jobs.length) jobs = j.jobs; draw(); load();
@@ -145,7 +146,30 @@
     var e = me().email || '', ok = (sc === 'app' || sc === 'admin') && allowed();
     if (owner !== e) { owner = e; items = []; myCards = []; photos = []; filled = {}; reviewed = false; loaded = 0; status = ''; unsupported = false; }
     document.querySelectorAll('[data-card="open"]').forEach(function (b) { b.hidden = !ok; });
-    if (!ok) { open = false; modal.hidden = true; }
+    if (!ok) { open = false; modal.hidden = true; ask.hidden = true; }
   }
+  // Clock-out nudge (Jeff approved 11/29): only for users with an ACTIVE company card assigned to their login email.
+  var ask = document.createElement('div'); ask.id = 'cardAsk'; ask.className = 'modal'; ask.hidden = true; document.body.appendChild(ask);
+  function activeCards() { var e = me().email, c = myCards.length ? myCards : ((db().cardCache || {})[e] || []); return c.filter(function (x) { return String(x.status || '').toLowerCase() === 'active' && String(x.holder_email || '').toLowerCase() === String(e || '').toLowerCase(); }); }
+  function askShow() {
+    if (!allowed() || open || !activeCards().length) return;
+    ask.innerHTML = '<div class="card"><h2 style="margin-top:0">Did you use a company card today?</h2><p class="muted">If yes, log the receipt now while you have it.</p>' +
+      '<button class="go" type="button" data-cardask="yes">Yes, log a receipt</button> <button class="ghost" type="button" data-cardask="no">No</button></div>';
+    ask.hidden = false;
+  }
+  A.on('punched', function (rec) {
+    if (!rec || rec.type !== 'clock_out' || !allowed()) return;
+    var fresh = loaded && Date.now() - loaded < 600000;
+    (fresh ? Promise.resolve() : load()).then(askShow, askShow);
+  });
+  ask.addEventListener('click', function (ev) {
+    var b = ev.target.closest('[data-cardask]');
+    if (!b) { if (ev.target === ask) ask.hidden = true; return; }
+    ask.hidden = true; if (b.dataset.cardask !== 'yes') return;
+    var f = draft(), ac = activeCards(); f.payment_type = 'company';
+    if (ac.length === 1) { f.card_id = ac[0].card_id; f.card_last4 = R.last4(ac[0].last4); }
+    else if (!ac.some(function (c) { return c.card_id === f.card_id; })) { f.card_id = ''; f.card_last4 = ''; }
+    A.save(); open = true; status = ''; draw(); if (Date.now() - loaded > 30000) load();
+  });
   A.on('render', upd); upd(A.currentScreen());
 })();
