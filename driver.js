@@ -39,11 +39,11 @@
     return '<h2>Route in progress — ' + esc(s.route_name) + (s.is_test ? ' <span class="tag off">TEST</span>' : '') + '</h2>' +
       '<p class="muted">Started ' + esc(A.shortTime(r.startedAt)) + ' · ' + esc(s.vehicle) + ' ' + syncText(r.startSync, r.err) + '</p>' +
       startReview(s, r.startedAt) +
-      '<button class="go big" type="button" data-drv="toend">' + (s.is_test ? 'End TEST Route' : 'End Route') + '</button>';
+      '<button class="go big" type="button" data-drv="toend">' + (s.is_test ? 'End of TEST route' : 'End of route: delivered / returned') + '</button>';
   }
   function endForm(r) {
     var g = draft().finish, s = r.start, m = D.miles(s.start_odometer, g.end_odometer), c = D.finishCheck(g, s);
-    return '<h2>End Route — ' + esc(s.route_name) + (s.is_test ? ' <span class="tag off">TEST</span>' : '') + '</h2>' +
+    return '<h2>End of route — ' + esc(s.route_name) + (s.is_test ? ' <span class="tag off">TEST</span>' : '') + '</h2>' +
       startReview(s, r.startedAt) +
       (r.finishSync === 'error' ? '<p class="err">' + esc(r.err || 'Not saved') + '</p>' : '') +
       inp('end_odometer', g.end_odometer, 'Ending mileage (odometer)', 'decimal') + '<p class="muted" data-miles>' + (m != null ? m + ' miles driven' : '') + '</p>' +
@@ -54,7 +54,7 @@
       '<label>Notes (optional; required if anything is missing or damaged)</label><textarea data-f="end_note" rows="2" maxlength="800">' + esc(g.end_note || '') + '</textarea>' +
       '<p class="muted" data-live>' + (c ? 'Check: ' + esc(c.text) : '') + '</p><p class="err" data-err hidden></p>' +
       '<div class="row"><button class="ghost" type="button" data-drv="back">Back</button><button class="ghost" type="button" data-drv="clearend">Clear form</button></div>' +
-      '<button class="go big" type="button" data-drv="finish">' + (s.is_test ? 'Submit TEST End Route' : 'Finish Route') + '</button>';
+      '<button class="go big" type="button" data-drv="finish">' + (s.is_test ? 'Submit TEST end of route' : 'Save end-of-route counts') + '</button>';
   }
   function doneList(preview) {
     var rs = mine().filter(function (r) { return today(r) && (!isOpen(r) || r.startSync === 'error') && !!r.preview === !!preview; });

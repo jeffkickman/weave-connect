@@ -10,11 +10,11 @@
   function shifts(punches, nowMs, WT) {
     var s = WT.sortPunches(punches || []), out = [], cur = null;
     function close(c, endMs) {
-      var open = endMs === null, iv = WT.intervals(c.punches, open ? nowMs : null), m = { work: 0, lunch: 0, 'break': 0 };
+      var open = endMs === null, iv = WT.intervals(c.punches, open ? nowMs : null), m = { work: 0, lunch: 0, 'break': 0, breakx: 0 };
       iv.list.forEach(function (x) { m[x.kind] += (x.e - x.s) / 60000; });
       var cfg = WT.CONFIG, paid = m.work + (cfg.BREAK_PAID ? m['break'] : 0) + (cfg.LUNCH_PAID ? m.lunch : 0);
       var durH = ((open ? nowMs : endMs) - c.start) / 3600000;
-      return { start: c.start, end: open ? null : endMs, open: open, paidMin: Math.round(paid), lunchMin: Math.round(m.lunch), breakMin: Math.round(m['break']),
+      return { start: c.start, end: open ? null : endMs, open: open, paidMin: Math.round(paid), lunchMin: Math.round(m.lunch), breakMin: Math.round(m['break'] + m.breakx), unpaidBreakMin: Math.round(m.breakx),
         hours: Math.round(paid / 60 * 100) / 100, durH: Math.round(durH * 100) / 100, long: durH >= LONG_SHIFT_H,
         synced: c.punches.every(function (p) { return p.syncStatus === 'synced'; }),
         corrected: c.punches.some(function (p) { return p.status === 'edited'; }),
@@ -84,7 +84,7 @@
       var routeDays = {};
       (o.routes || []).forEach(function (r) {
         routeDays[r.date] = 1;
-        if (!r.finished) out.push({ level: r.date === o.today ? 'info' : 'warn', text: r.name + ' (' + o.dayLabel(r.date) + ') has no finish card yet' + (r.date === o.today ? ' — fill End Route when you are done.' : '.') });
+        if (!r.finished) out.push({ level: r.date === o.today ? 'info' : 'warn', text: r.name + ' (' + o.dayLabel(r.date) + ') has no end-of-route count yet (packages delivered / returned)' + (r.date === o.today ? ' — fill it in when you finish.' : '.') });
         if (!days[r.date]) out.push({ level: 'warn', text: 'Route card on ' + o.dayLabel(r.date) + ' (' + r.name + ') but no clock-in that day.' });
       });
       Object.keys(days).sort().forEach(function (d) {

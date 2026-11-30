@@ -77,8 +77,8 @@
     }
     if (rs.length) {
       ev.stopPropagation(); ev.preventDefault();
-      return showModal('<h2>Finish your route card first?</h2><p><b>' + esc(rs[0].start.route_name || 'Your route') + '</b> (started ' + esc(when(Date.parse(rs[0].startedAt), Date.now())) + ') has no End Route card yet. The office needs delivered and returned counts.</p>' +
-        '<button class="go" type="button" data-mw="route">Fill End Route now</button><button class="ghost" type="button" data-mw="out">Clock out anyway</button>');
+      return showModal('<h2>Enter your end-of-route count first?</h2><p><b>' + esc(rs[0].start.route_name || 'Your route') + '</b> (started ' + esc(when(Date.parse(rs[0].startedAt), Date.now())) + ') has no end-of-route count yet — how many packages you delivered and brought back.</p>' +
+        '<button class="go" type="button" data-mw="route">Enter delivered / returned now</button><button class="ghost" type="button" data-mw="out">Clock out anyway</button>');
     }
   }, true);
   document.addEventListener('click', function (ev) {
@@ -141,8 +141,8 @@
       h += '<h3>Routes &amp; packages</h3>' + (routes.length ? '<p>Delivered this week: <b>' + rt.delivered + '</b> on ' + rt.finished + ' finished route' + (rt.finished === 1 ? '' : 's') + ' (started with ' + rt.startPk + ').</p>' : '') +
         '<ul class="pl">' + (routes.map(function (r) {
           return '<li><b>' + esc(A.dayLabel(r.date)) + '</b> ' + esc(r.name) + ' · start ' + (r.startPk == null ? '?' : r.startPk) + ' → ' +
-            (r.finished ? 'delivered ' + (r.delivered == null ? '?' : r.delivered) : '<span class="tag off">no finish card</span>') + (r.onPhone ? ' <span class="tag na">on phone</span>' : '') + '</li>';
-        }).join('') || '<li class="muted">No route cards yet this week.</li>') + '</ul><p class="muted">Packages come from your own Start / End Route cards. The office checks them against the Hub.</p>';
+            (r.finished ? 'delivered ' + (r.delivered == null ? '?' : r.delivered) : '<span class="tag off">no end-of-route count</span>') + (r.onPhone ? ' <span class="tag na">on phone</span>' : '') + '</li>';
+        }).join('') || '<li class="muted">No route cards yet this week.</li>') + '</ul><p class="muted">Packages come from your own start-of-route and end-of-route counts. The office checks them against the Hub.</p>';
     }
     if (test()) h += '<p class="muted">Test mode: everything above is real (payroll) data only. TEST punches are listed under Punch details.</p>';
     h += '<p class="muted">Something wrong? Tell Jeff or Marcia. Corrections they make show here marked “corrected”.</p><h3>Punch details</h3>';
