@@ -43,7 +43,17 @@ Open that link on any phone. Add to Home Screen:
 - **Undelivered reasons** include "Oversize / overweight (over 50 lb or over size limit)" with Amazon last-mile oversize / special-handling help text (50 lb; 59 × 33 × 33 in or length + girth 130 in; TVs/monitors 40 in+).
 - **v7 — Suggest an idea** (`suggestions.js`, `admin-suggest.js`): every signed-in person (employee, driver, contractor, office, admin) has a "Suggest an idea" button in the top bar. Pick a category (Clock, Driver/route, Photos & auto-fill, Hours/history, Other), write up to 1000 characters, optionally attach a screenshot (shrunk on the phone, private Drive folder "Weave Time Suggestions"). "Thanks, sent to Jeff" confirms it; "My past ideas" shows each one's status (new / reviewing / planned / done / declined). Name and email come from the sign-in, not the form; max 10 per person per day. Admin **Suggestions** tab: filter by status / category, set status and an internal note (staff never see the note). Before the server update the draft stays on the phone and the form says "Server update needed".
 - Every password field has a Show/Hide toggle (`staff-pw.js`).
-- Icons are generated at deploy time by `tools/make-icons.py`. Logic tests: `node tools/test-staff-core.js`, `node tools/test-admin.js`, `node tools/test-driver-core.js`, `node tools/test-ocr-core.js`.
+- **v18 — Clock confidence + My week** (`my-week-core.js` logic, `my-week.js` screens):
+  - Clock tab shows "Clocked in since 1:37 PM · 3h 12m paid so far" (or the last shift when off the clock) and a pill: "✓ Saved to the office" or "⟳ Saved on this phone — sends by itself when you have signal".
+  - A shift open 14 h or longer shows "Did you forget to clock out?": the person types when they actually stopped (Central). The clock-out is saved at the real current time with a note ("Forgot to clock out. I actually stopped about …"); Jeff or Marcia correct the hours. Nothing is auto-closed or back-dated. "I'm still working" hides it for 4 h. Tapping Clock Out on a 14 h+ shift asks first.
+  - Drivers who tap Clock Out with a route that has no End Route card get "Finish your route card first?" (Fill End Route now / Clock out anyway).
+  - **My week** tab (was "This week"): total hours, 7-day bar strip, each shift (saved / on phone / corrected / open / long), drivers' own routes with start and delivered counts, and a "Check before payday" list (open or 14 h+ shifts, punches still on the phone, routes with no finish card, route cards with no clock-in that day, clock-in days with no route card). Punch details stay underneath.
+  - Header: Receipt stays visible; Suggest an idea, Test mode, Change password and Sign out moved into "More ▾".
+  - Phones not using the Home Screen app get a one-time "Add to Home Screen" tip.
+  - Fixed: the orange "TEST MODE — nothing here is real" bar showed for everyone in real mode (CSS overrode `hidden`). A global `[hidden]{display:none!important}` rule fixes it.
+  - Server v12 (optional): `route_today` accepts `week_start` so My week lists routes entered on another phone. Older servers ignore it and My week uses this phone's routes plus today's.
+  - Tests: `node tools/test-my-week-core.js`; headless UI test in weave-infra `tests/headless-my-week.js`.
+- Icons are generated at deploy time by `tools/make-icons.py`. Logic tests: `node tools/test-staff-core.js`, `node tools/test-admin.js`, `node tools/test-driver-core.js`, `node tools/test-ocr-core.js`, `node tools/test-my-week-core.js`.
 
 ## What it does
 - Weave a resource in (program, class, company, need)
