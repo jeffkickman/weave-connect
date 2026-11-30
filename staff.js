@@ -67,17 +67,17 @@
   function setBusy(b, msg) { document.querySelectorAll('.busy').forEach(function (x) { x.hidden = !b; x.textContent = msg || ''; });
     document.querySelectorAll('.act').forEach(function (x) { x.disabled = b; }); }
   // capture(type, onSaved): GPS -> onsite check -> (note if needed) -> onSaved(record, placePromise)
-  function capture(type, onSaved) {
+  function capture(type, onSaved, preset) {   // preset: note to attach (e.g. "forgot to clock out"); still shown for edit when a note is required
     setBusy(true, 'Checking location…');
     getLocation().then(function (g) {
       setBusy(false);
       var a = WT.assessLocation(g.loc);
       pendingCapture = { type: type, ms: Date.now(), g: g, a: a, place: reverseGeocode(g.loc), onSaved: onSaved };
-      if (!a.needsNote) return finishCapture('');
+      if (!a.needsNote) return finishCapture(preset || '');
       $('noteWhy').textContent = g.loc ? 'You are not at the office right now. Offsite punches need a short note.'
         : 'Location unavailable. Punches without location need a short note.';
       $('noteTitle').textContent = WT.TYPES[type] + ' — note required';
-      $('noteText').value = ''; $('notePanel').hidden = false; $('noteText').focus();
+      $('noteText').value = preset || ''; $('notePanel').hidden = false; $('noteText').focus();
     });
   }
   function finishCapture(note) {
@@ -96,7 +96,7 @@
   };
   $('noteCancel').onclick = function () { pendingCapture = null; $('notePanel').hidden = true; flash('Punch cancelled — nothing saved.', true); };
 
-  function employeePunch(type) {
+  function employeePunch(type, preset) {
     if (!WT.canPunch(modePs(), type)) return flash('That punch is not allowed right now.', true);
     var e = me();
     capture(type, function (rec) {
@@ -105,7 +105,7 @@
       db.punches.push(rec); save();
       flash(WT.TYPES[rec.type] + ' saved' + (rec.isTest ? ' (TEST)' : '') + ' at ' + shortTime(rec.ts) + ' — ' + WT.locationLabel(rec));
       render(); emit('punched', rec);
-    });
+    }, preset);
   }
 
   // ===== sync queues =====
@@ -221,7 +221,7 @@
   });
 
   window.WTApp = {
-    db: function () { return db; }, save: save, api: api, render: render, flash: flash, capture: capture, syncAll: syncAll,
+    db: function () { return db; }, save: save, punch: employeePunch, api: api, render: render, flash: flash, capture: capture, syncAll: syncAll,
     endpointReady: endpointReady, me: me, authLost: authLost, esc: esc, hm: hm, dayLabel: dayLabel, currentScreen: function () { return currentScreen(); }, shortTime: shortTime, setScreen: function (s) { screen = s; render(); }, inTestMode: inTestMode,
     on: function (name, fn) { listeners.push([name, fn]); }, settings: S,
     start: function () {

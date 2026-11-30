@@ -15,6 +15,7 @@
   <style>
     :root { --navy:#0B1F3A; --gold:#C4A35A; --paper:#F4EFE6; --ink:#1a1a1a; --muted:#5c6570; --ok:#1b5e20; --bad:#a32020; }
     * { box-sizing:border-box; }
+    [hidden] { display:none !important; }   /* v18: .test-banner {display:flex} was overriding hidden, so the TEST MODE bar showed in real mode */
     body { margin:0; font-family:system-ui,-apple-system,sans-serif; background:var(--paper); color:var(--ink); }
     header { background:var(--navy); color:#fff; padding:calc(env(safe-area-inset-top) + .9rem) 1.1rem 1rem; }
     header strong { letter-spacing:.12em; font-size:.8rem; }
@@ -61,6 +62,20 @@
     .grid { display:grid; grid-template-columns:1fr 1fr; gap:.5rem; } .grid button { margin:0; }
     .modal { position:fixed; inset:0; background:rgba(11,31,58,.55); display:flex; align-items:flex-start; justify-content:center; padding:4rem 1rem; z-index:10; }
     .modal[hidden] { display:none; } .modal .card { width:100%; max-width:440px; }
+    .elapsed { margin:.1rem 0 .4rem; font-size:1rem; color:var(--navy); }
+    .pill { display:inline-block; font-size:.8rem; font-weight:700; padding:.25rem .55rem; border-radius:999px; margin:.2rem 0; }
+    .pill.ok { background:#e3f1e4; color:var(--ok); } .pill.wait { background:#fff4d6; color:#5a4510; }
+    .warnbox { border:2px solid var(--bad); background:#fff5f5; border-radius:12px; padding:.8rem; margin:.6rem 0; }
+    .daystrip { display:grid; grid-template-columns:repeat(7,1fr); gap:.3rem; margin:.6rem 0; height:90px; }
+    .daystrip div { position:relative; display:flex; flex-direction:column; justify-content:flex-end; align-items:center; background:#faf8f3; border-radius:8px; font-size:.72rem; overflow:hidden; }
+    .daystrip i { position:absolute; left:0; right:0; bottom:0; background:#e6dcc4; } .daystrip .today i { background:var(--gold); } .daystrip b, .daystrip span { position:relative; }
+    h3 { font-size:.95rem; margin:1rem 0 .3rem; }
+    ul.chk { list-style:none; padding:0; margin:0; font-size:.9rem; } ul.chk li { padding:.45rem .6rem; border-radius:8px; margin:.25rem 0; }
+    ul.chk li.ok { background:#e3f1e4; color:var(--ok); } ul.chk li.warn { background:#f9e3e3; color:var(--bad); font-weight:600; } ul.chk li.info { background:#f3f1ec; color:var(--muted); }
+    details.menu { position:relative; } details.menu summary { list-style:none; cursor:pointer; padding:.45rem .6rem; font-size:.8rem; font-weight:700; border:1px solid #cfc8bb; border-radius:12px; color:var(--navy); }
+    details.menu summary::-webkit-details-marker { display:none; }
+    details.menu > div { position:absolute; right:0; top:110%; z-index:6; background:#fff; border-radius:12px; padding:.4rem; box-shadow:0 6px 20px rgba(11,31,58,.18); display:flex; flex-direction:column; gap:.3rem; min-width:11rem; }
+    details.menu > div button { width:100%; text-align:left; }
   </style>
 </head>
 <body>
@@ -137,18 +152,20 @@
       </div>
       <div class="bar">
         <span class="who" id="meName"></span>
-        <span class="links"><button class="ghost" type="button" data-idea="open" hidden>Suggest an idea</button><button class="ghost" type="button" data-card="open" hidden>Receipt</button><button class="ghost" id="testEnter" type="button">Test mode</button><button class="ghost" id="openPw" type="button">Change password</button><button class="ghost" id="signOut" type="button">Sign out</button></span>
+        <span class="links"><button class="ghost" type="button" data-card="open" hidden>Receipt</button><details class="menu"><summary>More ▾</summary><div><button class="ghost" type="button" data-idea="open" hidden>Suggest an idea</button><button class="ghost" id="testEnter" type="button">Test mode</button><button class="ghost" id="openPw" type="button">Change password</button><button class="ghost" id="signOut" type="button">Sign out</button></div></details></span>
       </div>
       <nav>
         <button data-tab="clock">Clock</button>
-        <button data-tab="week">This week</button>
+        <button data-tab="week">My week</button>
         <button data-tab="history">History</button>
         <button data-tab="team" id="teamTab" hidden>Team hours</button>
       </nav>
 
       <section id="clock">
+        <div class="banner" id="installTip" hidden></div>
         <div class="card">
           <div class="status" id="status"></div>
+          <div id="clockAssist"></div>
           <div id="actions"></div>
           <p class="busy" hidden></p>
           <p id="sync" class="sync" aria-live="polite"></p>
@@ -169,7 +186,8 @@
       </section>
 
       <section class="card" id="week" hidden>
-        <h2>This week (Sun–Sat, Central)</h2>
+        <h2>My week (Sun–Sat, Central)</h2>
+        <div id="myWeek"></div>
         <div id="weekBody"></div>
       </section>
 
@@ -229,6 +247,8 @@
   <script src="receipts.js"></script>
   <script src="notices.js"></script>
   <script src="team-hours.js"></script>
+  <script src="my-week-core.js"></script>
+  <script src="my-week.js"></script>
   <script src="admin-core.js"></script>
   <script src="admin.js"></script>
   <script src="admin-more.js"></script>
