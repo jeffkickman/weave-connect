@@ -7,6 +7,9 @@
     TIMEZONE: 'America/Chicago',
     LUNCH_PAID: false,          // lunch time is UNPAID: subtracted from worked hours
     BREAK_PAID: true,           // short breaks are PAID: counted in hours, minutes shown separately
+    BREAK_CAP_ON: false,        // v20: true once the server says it caps breaks (my_totals features has 'break_cap')
+    BREAK_PAID_MAX_MIN: 15,     // v20: first 15 min of each break paid, the rest unpaid ('breakx')
+    BREAK_CAP_FROM: '2026-11-29',
     // Office: 1510 E Three Notch St, Andalusia, AL 36420.
     // Source: OpenStreetMap Nominatim (way 107914564) 31.3154099, -86.4638976, looked up 2026-11-17;
     // cross-checked with US Census geocoder (31.315414, -86.463934), ~3 m apart.
@@ -92,7 +95,12 @@
   // Build intervals {kind:'work'|'lunch'|'break', s, e}; 'work' = on shift excluding lunch AND break.
   function intervals(punches, nowMs) {
     var s = sortPunches(punches), out = [], st = 'off', since = null, issues = [];
-    function close(t) { if (since !== null && t > since && st !== 'off') out.push({ kind: st === 'on' ? 'work' : st, s: since, e: t }); }
+    function close(t) {
+      if (since === null || t <= since || st === 'off') return;
+      var cap = CONFIG.BREAK_PAID_MAX_MIN * 60000;
+      if (st === 'break' && CONFIG.BREAK_CAP_ON && dateKey(since) >= CONFIG.BREAK_CAP_FROM && t - since > cap) { out.push({ kind: 'break', s: since, e: since + cap }); out.push({ kind: 'breakx', s: since + cap, e: t }); }
+      else out.push({ kind: st === 'on' ? 'work' : st, s: since, e: t });
+    }
     for (var i = 0; i < s.length; i++) {
       var p = s[i], t = Date.parse(p.ts);
       if (NEXT[st].indexOf(p.type) === -1) { issues.push('Out-of-order ' + TYPES[p.type] + ' at ' + p.ts); }
@@ -111,9 +119,9 @@
       var a = x.s;
       while (a < x.e) {
         var k = dateKey(a, tz), next = midnight(addDays(k, 1), tz), b = Math.min(x.e, next);
-        var d = days[k] || (days[k] = { workMin: 0, lunchMin: 0, breakMin: 0, paidMin: 0 });
+        var d = days[k] || (days[k] = { workMin: 0, lunchMin: 0, breakMin: 0, unpaidBreakMin: 0, paidMin: 0 });
         var m = (b - a) / 60000;
-        d[x.kind + 'Min'] += m;
+        if (x.kind === 'breakx') { d.breakMin += m; d.unpaidBreakMin += m; } else d[x.kind + 'Min'] += m;
         if (x.kind === 'work' || (x.kind === 'break' && CONFIG.BREAK_PAID) || (x.kind === 'lunch' && CONFIG.LUNCH_PAID)) d.paidMin += m;
         a = b;
       }
@@ -123,17 +131,17 @@
   function r2(x) { return Math.round(x * 100) / 100; }
   function weekSummary(punches, wkStart, nowMs, tz) {
     tz = tz || CONFIG.TIMEZONE;
-    var dt = dailyTotals(punches, nowMs, tz), days = [], tot = { paid: 0, lunch: 0, brk: 0 };
+    var dt = dailyTotals(punches, nowMs, tz), days = [], tot = { paid: 0, lunch: 0, brk: 0, ubrk: 0 };
     var wkEnd = addDays(wkStart, 6);
     var wp = sortPunches(punches).filter(function (p) { var k = dateKey(Date.parse(p.ts), tz); return k >= wkStart && k <= wkEnd; });
     for (var i = 0; i < 7; i++) {
-      var k = addDays(wkStart, i), d = dt.days[k] || { paidMin: 0, lunchMin: 0, breakMin: 0 };
-      tot.paid += d.paidMin; tot.lunch += d.lunchMin; tot.brk += d.breakMin;
-      days.push({ date: k, netHours: r2(d.paidMin / 60), lunchMinutes: Math.round(d.lunchMin), breakMinutes: Math.round(d.breakMin),
+      var k = addDays(wkStart, i), d = dt.days[k] || { paidMin: 0, lunchMin: 0, breakMin: 0, unpaidBreakMin: 0 };
+      tot.paid += d.paidMin; tot.lunch += d.lunchMin; tot.brk += d.breakMin; tot.ubrk += d.unpaidBreakMin || 0;
+      days.push({ date: k, netHours: r2(d.paidMin / 60), lunchMinutes: Math.round(d.lunchMin), breakMinutes: Math.round(d.breakMin), unpaidBreakMinutes: Math.round(d.unpaidBreakMin || 0),
         punches: wp.filter(function (p) { return dateKey(Date.parse(p.ts), tz) === k; }) });
     }
     return { weekStart: wkStart, weekEnd: wkEnd, days: days, punches: wp, issues: dt.issues,
-      totals: { netHours: r2(tot.paid / 60), lunchMinutes: Math.round(tot.lunch), breakMinutes: Math.round(tot.brk),
+      totals: { netHours: r2(tot.paid / 60), lunchMinutes: Math.round(tot.lunch), breakMinutes: Math.round(tot.brk), unpaidBreakMinutes: Math.round(tot.ubrk),
         punchCount: wp.length, offsitePunches: wp.filter(function (p) { return onsiteStatus(p) === 'offsite'; }).length,
         shiftOpen: !!(dt.open && nowMs) } };
   }
