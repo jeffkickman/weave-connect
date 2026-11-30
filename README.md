@@ -53,6 +53,7 @@ Open that link on any phone. Add to Home Screen:
   - Fixed: the orange "TEST MODE — nothing here is real" bar showed for everyone in real mode (CSS overrode `hidden`). A global `[hidden]{display:none!important}` rule fixes it.
   - Server v12 (optional): `route_today` accepts `week_start` so My week lists routes entered on another phone. Older servers ignore it and My week uses this phone's routes plus today's.
   - Tests: `node tools/test-my-week-core.js`; headless UI test in weave-infra `tests/headless-my-week.js`.
+- **v19 — Self sign-up** (`signup.js`, server v13): the sign-in card gets **New here? Set up your account**, shown only when the server supports it (older servers answer "Unknown action." and the button stays hidden). Steps: email (must be on the server's sign-up list, built from our Google Chat spaces, with no account yet) → 6-digit code emailed to that address → name, cell, Driver / Office / Agent, own password → signed in. One account per email, per phone number and per name. The finish screen says: "Want the AI phone assistant too? Call 334-892-3848 and tell it who you are." A one-tap link from the phone assistant (`staff.html?setup=…&e=…`) opens the last step with name/phone/role filled in; the token is removed from the address bar. No passwords are ever emailed.
 - Icons are generated at deploy time by `tools/make-icons.py`. Logic tests: `node tools/test-staff-core.js`, `node tools/test-admin.js`, `node tools/test-driver-core.js`, `node tools/test-ocr-core.js`, `node tools/test-my-week-core.js`.
 
 ## What it does
