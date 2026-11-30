@@ -29,6 +29,7 @@
     button:disabled { opacity:.5; }
     .big { padding:1.3rem; font-size:1.35rem; }
     .go { background:var(--gold); color:var(--navy); }
+    body.sd-on #actions [data-act="clock_in"]{display:none} .attest{border:2px solid var(--gold);border-radius:12px;padding:.7rem;margin:.6rem 0} .attest h3{margin:.1rem 0}
     .navy { background:var(--navy); color:#fff; }
     .ghost { background:transparent; color:var(--navy); border:1px solid #cfc8bb; }
     .sm { padding:.55rem; font-size:.9rem; }
@@ -160,6 +161,7 @@
         <button data-tab="week">My week</button>
         <button data-tab="history">History</button>
         <button data-tab="team" id="teamTab" hidden>Team hours</button>
+        <button data-tab="map" id="teamMapTab" hidden>Team map</button>
       </nav>
 
       <section id="clock">
@@ -167,6 +169,8 @@
         <div class="card">
           <div class="status" id="status"></div>
           <div id="clockAssist"></div>
+          <div id="dayFlow"></div>
+          <div id="attestBox"></div>
           <div id="actions"></div>
           <p class="busy" hidden></p>
           <p id="sync" class="sync" aria-live="polite"></p>
@@ -182,7 +186,7 @@
           <h2>This week</h2>
           <div class="hrs" id="wkHrs"></div>
           <p class="muted" id="wkSub"></p>
-          <p class="muted">Lunch is unpaid (subtracted). Breaks are paid (counted, shown separately). Each punch checks whether you are at the office.</p>
+          <p class="muted" id="breakPolicy">Lunch is unpaid (subtracted). Breaks are paid (counted, shown separately). Each punch checks whether you are at the office.</p>
         </div>
       </section>
 
@@ -198,9 +202,10 @@
         <div id="histBody"></div>
       </section>
 
+      <section class="card" id="teamMap" hidden><h2>Team map</h2><div id="teamMapBody"></div></section>
       <section class="card" id="team" hidden>
         <h2>Team hours</h2>
-        <p class="muted">Everyone's hours this week (Sun–Sat, Central). Lunch unpaid, breaks paid. TEST shifts are left out.</p>
+        <p class="muted">Everyone's hours this week (Sun–Sat, Central). Lunch unpaid. TEST shifts are left out.</p>
         <div id="teamBody"></div>
       </section>
     </div>
@@ -251,6 +256,8 @@
   <script src="team-hours.js"></script>
   <script src="my-week-core.js"></script>
   <script src="my-week.js"></script>
+  <script src="day-flow.js"></script>
+  <script src="attest.js"></script>
   <script src="admin-core.js"></script>
   <script src="admin.js"></script>
   <script src="admin-more.js"></script>
@@ -258,6 +265,7 @@
   <script src="admin-routes.js"></script>
   <script src="admin-undelivered.js"></script>
   <script src="admin-suggest.js"></script>
+  <script src="team-map.js"></script>
   <script src="admin-receipts.js"></script>
 </body>
 </html>
