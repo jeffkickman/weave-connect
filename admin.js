@@ -151,6 +151,6 @@
     if (!timer) timer = setInterval(function () { if (st.tab === 'live' && document.visibilityState !== 'hidden' && A.currentScreen() === 'admin') loadLive(); }, 60000);
     if (entering) { draw(); if (st.tab === 'live') loadLive(); }
   });
-  window.WTAdmin = { st: st, views: views, call: call, draw: draw, goTab: goTab, fail: fail, pill: pill, onsitePill: onsitePill, mapsBtn: mapsBtn, drawMap: drawMap, download: download };
+  window.WTAdmin = { st: st, views: views, tabs: TABS, call: call, draw: draw, goTab: goTab, fail: fail, pill: pill, onsitePill: onsitePill, mapsBtn: mapsBtn, drawMap: drawMap, download: download };
   if (A.currentScreen && A.db().session) A.render();
 })();

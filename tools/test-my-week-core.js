@@ -76,12 +76,25 @@ t('driver checks: missing finish card, route without clock-in, clock-in without 
   const s = W.shifts([P('clock_in', '2026-11-27T20:00:00Z'), P('clock_out', '2026-11-27T23:00:00Z'), P('clock_in', '2026-11-24T15:00:00Z'), P('clock_out', '2026-11-24T20:00:00Z')], Date.parse('2026-11-29T00:00:00Z'), WT);
   const routes = [{ id: 'x', date: '2026-11-27', name: 'Route 9', finished: false }, { id: 'y', date: '2026-11-28', name: '1009', finished: true }];
   const ck = W.checks({ WT, fmt, dayLabel, shifts: s, routes, driver: true, pending: 0, now: Date.parse('2026-11-29T00:00:00Z'), today: '2026-11-28', ws: '2026-11-22', we: '2026-11-28' });
-  assert(ck.some(c => c.level === 'warn' && /Route 9.*no finish card/.test(c.text)));
+  assert(ck.some(c => c.level === 'warn' && /Route 9.*no end-of-route count/.test(c.text)));
   assert(ck.some(c => c.level === 'warn' && /2026-11-28.*no clock-in/.test(c.text)));
   assert(ck.some(c => c.level === 'info' && /No route card on 2026-11-24/.test(c.text)));
 });
 t('stop time validation', () => {
   assert(W.stopTimeProblem(NaN, 10, 20)); assert(W.stopTimeProblem(5, 10, 20)); assert(W.stopTimeProblem(25, 10, 20));
   assert.strictEqual(W.stopTimeProblem(15, 10, 20), '');
+});
+t('break cap (v20): off by default; when the server supports it, minutes past 15 per break are unpaid', () => {
+  const ps = [P('clock_in', '2026-11-30T14:00:00Z'), P('break_start', '2026-11-30T15:00:00Z'), P('break_end', '2026-11-30T15:25:00Z'), P('clock_out', '2026-11-30T17:00:00Z')];
+  const now = Date.parse('2026-11-30T18:00:00Z');
+  assert.strictEqual(WT.weekSummary(ps, '2026-11-29', now).totals.netHours, 3);
+  WT.CONFIG.BREAK_CAP_ON = true;
+  try {
+    const s = WT.weekSummary(ps, '2026-11-29', now);
+    assert.strictEqual(s.totals.unpaidBreakMinutes, 10); assert.strictEqual(s.totals.breakMinutes, 25); assert.strictEqual(s.totals.netHours, 2.83);
+    const sh = W.shifts(ps, now, WT)[0]; assert.strictEqual(sh.unpaidBreakMin, 10); assert.strictEqual(sh.paidMin, 170);
+    const old = [P('clock_in', '2026-11-27T14:00:00Z'), P('break_start', '2026-11-27T15:00:00Z'), P('break_end', '2026-11-27T15:30:00Z'), P('clock_out', '2026-11-27T16:00:00Z')];
+    assert.strictEqual(WT.weekSummary(old, '2026-11-22', now).totals.netHours, 2, 'breaks before the cap date stay paid');
+  } finally { WT.CONFIG.BREAK_CAP_ON = false; }
 });
 console.log(n + ' my-week-core tests passed');

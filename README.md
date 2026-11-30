@@ -46,8 +46,8 @@ Open that link on any phone. Add to Home Screen:
 - **v18 — Clock confidence + My week** (`my-week-core.js` logic, `my-week.js` screens):
   - Clock tab shows "Clocked in since 1:37 PM · 3h 12m paid so far" (or the last shift when off the clock) and a pill: "✓ Saved to the office" or "⟳ Saved on this phone — sends by itself when you have signal".
   - A shift open 14 h or longer shows "Did you forget to clock out?": the person types when they actually stopped (Central). The clock-out is saved at the real current time with a note ("Forgot to clock out. I actually stopped about …"); Jeff or Marcia correct the hours. Nothing is auto-closed or back-dated. "I'm still working" hides it for 4 h. Tapping Clock Out on a 14 h+ shift asks first.
-  - Drivers who tap Clock Out with a route that has no End Route card get "Finish your route card first?" (Fill End Route now / Clock out anyway).
-  - **My week** tab (was "This week"): total hours, 7-day bar strip, each shift (saved / on phone / corrected / open / long), drivers' own routes with start and delivered counts, and a "Check before payday" list (open or 14 h+ shifts, punches still on the phone, routes with no finish card, route cards with no clock-in that day, clock-in days with no route card). Punch details stay underneath.
+  - Drivers who tap Clock Out with a route that has no end-of-route count get "Enter your end-of-route count first?" (Enter delivered / returned now / Clock out anyway).
+  - **My week** tab (was "This week"): total hours, 7-day bar strip, each shift (saved / on phone / corrected / open / long), drivers' own routes with start and delivered counts, and a "Check before payday" list (open or 14 h+ shifts, punches still on the phone, routes with no end-of-route count, route cards with no clock-in that day, clock-in days with no route card). Punch details stay underneath.
   - Header: Receipt stays visible; Suggest an idea, Test mode, Change password and Sign out moved into "More ▾".
   - Phones not using the Home Screen app get a one-time "Add to Home Screen" tip.
   - Fixed: the orange "TEST MODE — nothing here is real" bar showed for everyone in real mode (CSS overrode `hidden`). A global `[hidden]{display:none!important}` rule fixes it.
@@ -69,3 +69,16 @@ Saying: **Weave it once. Use it twice.**
 Motto stays: **Woven in. Nothing slips.**
 
 The Loom is still Jeff’s Ask Weave feed. Harvest writes `type=harvest` rows there later. It is not a second Loom.
+
+## v20 (Nov 29, 2026) — day flow, check-ins, team map
+- **Plain words:** "End Route" is now **"End of route: delivered / returned"** — the form a driver fills in at the end of the day with how many packages were delivered and how many came back. (Old name in older notes: "finish card".)
+- **Start my day** (`day-flow.js`): drivers off the clock get one big button that clocks in and opens the Start Route form already filled with their last route and van (Hub route if no history). "Just clock in (no route today)" is right under it.
+- **Reminders in the app:** break past 15 minutes (with a flash and a phone notification if allowed), 4 hours with no lunch, 8+ hours on the clock.
+- **Server v14 features are switched on only when the server says so** (`my_totals` → `features`). On the older server everything below stays hidden and hours math is unchanged.
+  - Break cap: the first 15 minutes of each break are paid, the rest is unpaid (breaks starting on/after 2026-11-29), shown as "unpaid" minutes.
+  - "Are your running totals right?" (`attest.js`): after clock-out (daily), at Saturday clock-out / Saturday evening (weekly), and on Sunday for last week. Yes / Something's off (note required) / Not now. Queued offline.
+  - Arrival note: when location permission is already granted and the phone is at the office (or a place in `PLACES_JSON`), "Arrived at Office 7:52 AM" is recorded — not a clock-in.
+  - Team map (`team-map.js`, managers + admins; also a tab in the admin console): at the office / out delivering / idle-away, open flags with OK / Problem. No pin for anyone at home. Locations only come while the app is open.
+  - Team hours: Confirmed column, Hub package count, unpaid break minutes and flag count; extra CSV columns.
+  - Phone reminders (web push): offered only in the home-screen app when the server has a VAPID public key; the service worker shows them.
+- Fix: Team hours now loads on the first tap of the tab.
