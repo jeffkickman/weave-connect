@@ -1,5 +1,5 @@
 /* Weave Time — invite-only sign in, password changes, session refresh, and "Punch as guest".
-   Accounts are created by Jeff (weave-admin.py); there is no self-registration. */
+   Accounts are created by Jeff (weave-admin.py) or by self sign-up from the Google Chat allowlist (signup.js, v13 server). */
 (function () {
   'use strict';
   var A = window.WTApp, S = A.settings, $ = function (id) { return document.getElementById(id); };
