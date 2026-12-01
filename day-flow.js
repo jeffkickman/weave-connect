@@ -93,8 +93,10 @@
       var extra = st === 'lunch' ? ' · at lunch' : st === 'break' ? ' · on break' : '';
       h += '<div class="banner" id="stillIn">You\'re still clocked in since ' + esc(A.shortTime(since)) + extra +
         (canOut ? ' <button class="go sm" type="button" data-flow="out" style="margin-left:.5rem;display:inline-block;width:auto;padding:.4rem .75rem">Clock out</button>' : '') + '</div>';
-      if (onH >= 8) h += '<div class="warnbox"><b>' + Math.floor(onH) + '+ hours on the clock.</b> If you are done, clock out.' + (has('team_live') ? ' Jeff and Marcia get an alert after 8 hours.' : '') + '</div>';
-      else if (onH >= 4 && !lunched && st === 'on') h += '<p class="banner">4+ hours on the clock — tap <b>Lunch Start</b> when you take your lunch (lunch is unpaid).</p>';
+      if (!has('work_rules')) {
+        if (onH >= 8) h += '<div class="warnbox"><b>' + Math.floor(onH) + '+ hours on the clock.</b> If you are done, clock out.' + (has('team_live') ? ' Jeff and Marcia get an alert after 8 hours.' : '') + '</div>';
+        else if (onH >= 4 && !lunched && st === 'on') h += '<p class="banner">4+ hours on the clock — tap <b>Lunch Start</b> when you take your lunch (lunch is unpaid).</p>';
+      }
     }
     return h;
   }

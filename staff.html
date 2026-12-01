@@ -162,6 +162,7 @@
         <button data-tab="history">History</button>
         <button data-tab="team" id="teamTab" hidden>Team hours</button>
         <button data-tab="map" id="teamMapTab" hidden>Team map</button>
+        <button data-tab="approvals" id="approvalsTab" hidden>Approvals</button>
       </nav>
 
       <section id="clock">
@@ -170,6 +171,7 @@
           <div class="status" id="status"></div>
           <div id="clockAssist"></div>
           <div id="dayFlow"></div>
+          <div id="workRules"></div>
           <div id="attestBox"></div>
           <div id="actions"></div>
           <p class="busy" hidden></p>
@@ -193,6 +195,7 @@
       <section class="card" id="week" hidden>
         <h2>My week (Sun–Sat, Central)</h2>
         <div id="myWeek"></div>
+        <div id="hourFixes"></div>
         <div id="weekBody"></div>
       </section>
 
@@ -203,6 +206,7 @@
       </section>
 
       <section class="card" id="teamMap" hidden><h2>Team map</h2><div id="teamMapBody"></div></section>
+      <section class="card" id="approvals" hidden><h2>Approvals</h2><div id="approvalsBody"></div></section>
       <section class="card" id="team" hidden>
         <h2>Team hours</h2>
         <p class="muted">Everyone's hours this week (Sun–Sat, Central). Lunch unpaid. TEST shifts are left out.</p>
@@ -260,6 +264,8 @@
   <script src="day-flow.js"></script>
   <script src="agent-lookup.js"></script>
   <script src="attest.js"></script>
+  <script src="work-rules.js"></script>
+  <script src="hour-fixes.js"></script>
   <script src="admin-core.js"></script>
   <script src="admin.js"></script>
   <script src="admin-more.js"></script>
