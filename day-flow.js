@@ -89,6 +89,10 @@
     }
     if (st !== 'off' && cin) {
       var onH = (now - since) / 3600000, lunched = s.some(function (p) { return Date.parse(p.ts) >= since && p.type === 'lunch_start'; });
+      var canOut = WT.allowed(ps).indexOf('clock_out') !== -1;
+      var extra = st === 'lunch' ? ' · at lunch' : st === 'break' ? ' · on break' : '';
+      h += '<div class="banner" id="stillIn">You\'re still clocked in since ' + esc(A.shortTime(since)) + extra +
+        (canOut ? ' <button class="go sm" type="button" data-flow="out" style="margin-left:.5rem;display:inline-block;width:auto;padding:.4rem .75rem">Clock out</button>' : '') + '</div>';
       if (onH >= 8) h += '<div class="warnbox"><b>' + Math.floor(onH) + '+ hours on the clock.</b> If you are done, clock out.' + (has('team_live') ? ' Jeff and Marcia get an alert after 8 hours.' : '') + '</div>';
       else if (onH >= 4 && !lunched && st === 'on') h += '<p class="banner">4+ hours on the clock — tap <b>Lunch Start</b> when you take your lunch (lunch is unpaid).</p>';
     }
@@ -111,8 +115,33 @@
     var b = ev.target.closest('[data-flow]'); if (!b || A.currentScreen() !== 'app') return;
     if (b.dataset.flow === 'start') { pendingStart = true; A.punch('clock_in'); }
     if (b.dataset.flow === 'plain') A.punch('clock_in');
+    if (b.dataset.flow === 'out') A.punch('clock_out');
   });
-  A.on('render', function (sc) { if (sc !== 'app') return; applyCap(); paint(); load(false); arrivalCheck(); });
+
+  // Reminder push / #clock-out: open the Clock tab and scroll to Clock out. Does not punch for them.
+  function openClockOut() {
+    var tab = document.querySelector('#app [data-tab="clock"]'); if (tab) tab.click();
+    setTimeout(function () {
+      var btn = document.querySelector('#stillIn [data-flow="out"]') || document.querySelector('#actions [data-act="clock_out"]');
+      if (btn) { try { btn.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) {} if (btn.focus) btn.focus(); }
+    }, 80);
+  }
+  function hashIsOut() {
+    var h = (location.hash || '').replace(/^#/, '').toLowerCase();
+    return h === 'clock-out' || h === 'clockout';
+  }
+  function openFromHash() { if (hashIsOut()) openClockOut(); }
+  window.addEventListener('hashchange', openFromHash);
+  if (navigator.serviceWorker && navigator.serviceWorker.addEventListener) {
+    navigator.serviceWorker.addEventListener('message', function (ev) {
+      var d = ev.data || {};
+      if (d.type !== 'weave-open' || !d.url) return;
+      try { var u = new URL(d.url, location.href); if (u.hash && u.hash !== location.hash) location.hash = u.hash; else openClockOut(); }
+      catch (x) { openClockOut(); }
+    });
+  }
+
+  A.on('render', function (sc) { if (sc !== 'app') return; applyCap(); paint(); load(false); arrivalCheck(); openFromHash(); });
   A.on('visible', function () { load(true); });
-  applyCap(); if (A.currentScreen() === 'app') setTimeout(function () { paint(); load(false); }, 0);
+  applyCap(); if (A.currentScreen() === 'app') setTimeout(function () { paint(); load(false); openFromHash(); }, 0);
 })();

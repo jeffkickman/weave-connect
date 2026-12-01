@@ -60,6 +60,22 @@ t('pingDue: only signed-in employees, on the clock, app visible, every 3 min', (
   assert.strictEqual(P.pingDue({ ...base, unsupported: true }), false);
   assert.strictEqual(P.pingDue({ ...base, inFlight: true }), false);
   assert.strictEqual(P.NOTICE, "While you're clocked in, your location is shared with Jeff.");
+  assert.strictEqual(P.GEO_OPTS.enableHighAccuracy, false);
+  assert(P.GEO_OPTS.maximumAge >= 60000);
+});
+t('pingDue: back off to 10 min when stationary; 3 min again when moving; hidden or clocked out never ping', () => {
+  assert.strictEqual(P.pingIntervalMs(base), 3 * 60 * 1000);
+  assert.strictEqual(P.pingIntervalMs({ ...base, stationary: true }), 10 * 60 * 1000);
+  assert.strictEqual(P.pingDue({ ...base, stationary: true, lastMs: base.now - 180e3 }), false, '3 min is too soon when still');
+  assert.strictEqual(P.pingDue({ ...base, stationary: true, lastMs: base.now - 599e3 }), false);
+  assert.strictEqual(P.pingDue({ ...base, stationary: true, lastMs: base.now - 600e3 }), true);
+  assert.strictEqual(P.pingDue({ ...base, stationary: true, visible: false, lastMs: base.now - 600e3 }), false);
+  assert.strictEqual(P.pingDue({ ...base, stationary: true, state: 'off', lastMs: base.now - 600e3 }), false);
+  assert.strictEqual(P.pingIntervalMs({ ...base, cfg: { every_min: 4, still_min: 12 } }), 4 * 60 * 1000);
+  assert.strictEqual(P.pingIntervalMs({ ...base, stationary: true, cfg: { every_min: 4, still_min: 12 } }), 12 * 60 * 1000);
+  const office = { lat: 31.31541, lng: -86.46390 }, near = { lat: 31.31550, lng: -86.46390 }, far = { lat: 31.32541, lng: -86.46390 };
+  assert.strictEqual(P.movedSince(office, near, 80), false);
+  assert.strictEqual(P.movedSince(office, far, 80), true);
 });
 t('misc labels', () => {
   assert.strictEqual(X.ageLabel(30), 'just now'); assert.strictEqual(X.ageLabel(600), '10 min ago'); assert.strictEqual(X.minutesLabel(95), '1h 35m');
