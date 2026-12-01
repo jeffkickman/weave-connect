@@ -1,4 +1,4 @@
-/* Weave Time — "New here?" self sign-up (v13 server). Only emails on the Google Chat sign-up list can join.
+/* Weave Time — "New here?" self sign-up (v13+ server; v22: friendlier errors, help line on every step, one password box). Only emails on the Google Chat sign-up list can join.
    Steps: email -> 6-digit code (emailed to that address) -> name, cell, what you do, your own password -> signed in.
    A setup link from the phone assistant (?setup=…&e=…) skips straight to the last step. Hidden until the server supports it. */
 (function () {
@@ -11,27 +11,34 @@
     '<input id="suEmail" type="email" autocomplete="email" inputmode="email" autocapitalize="none" spellcheck="false">' +
     '<button class="go" id="suSend" type="button">Email me a code</button></div>' +
     '<div id="su2" hidden><p class="muted" id="suSentTo"></p><label for="suCode">6-digit code</label>' +
-    '<input id="suCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]*">' +
+    '<input id="suCode" inputmode="numeric" autocomplete="one-time-code" maxlength="12" placeholder="123456">' +
     '<button class="go" id="suVerify" type="button">Next</button><button class="ghost sm" id="suResend" type="button">Send a new code</button></div>' +
     '<form id="su3" hidden><p class="muted" id="suFor"></p><label for="suName">First and last name</label><input id="suName" autocomplete="name">' +
     '<label for="suPhone">Cell phone</label><input id="suPhone" type="tel" autocomplete="tel" inputmode="tel" placeholder="334-555-1234">' +
     '<label>What do you do?</label><div class="row" id="suRoles"><button type="button" class="ghost" data-r="driver">Driver</button>' +
     '<button type="button" class="ghost" data-r="office">Office</button><button type="button" class="ghost" data-r="agent">Agent</button></div>' +
-    '<label for="suPw">Pick a password (8+ characters)</label><input id="suPw" type="password" autocomplete="new-password">' +
-    '<label for="suPw2">Type it again</label><input id="suPw2" type="password" autocomplete="new-password">' +
+    '<label for="suPw">Make up a password (at least 8 letters or numbers)</label><input id="suPw" type="password" autocomplete="new-password">' +
     '<button class="go" id="suMake" type="submit">Create my account</button></form>' +
     '<div id="su4" hidden><p class="status s-on">You\'re all set.</p>' +
     '<p>Want the AI phone assistant too? Call <a href="tel:+13348923848">' + PHONE + '</a> and tell it who you are.</p>' +
     '<button class="go" id="suDone" type="button">Start using Weave Time</button></div>' +
-    '<p class="err" id="suErr" hidden></p><button class="ghost sm" id="suClose" type="button">Back to Sign in</button></div>';
+    '<p class="err" id="suErr" hidden></p><p class="muted" id="suHelp">Stuck? Reply in our Google Chat, or call <a href="tel:+13348923848">' + PHONE + '</a>, and we\'ll help you finish.</p>' +
+    '<button class="ghost sm" id="suClose" type="button">Back to Sign in</button></div>';
   document.body.appendChild(box);
-  function err(msg) { $('suErr').textContent = msg || ''; $('suErr').hidden = !msg; }
+  function friendly(m) {   // server/Google errors in plain words
+    m = String(m || '');
+    if (/not on the sign-up list/i.test(m)) return 'We don\'t have that email yet. Try the email you use in our Google Chat. Still stuck? Call ' + PHONE + '.';
+    if (/MailApp|send_mail|sendEmail|Mail not|permission|authori[sz]|Exception|quota|Service invoked/i.test(m)) return 'We couldn\'t email your code right now. Reply in our Google Chat or call ' + PHONE + ' and we\'ll set you up.';
+    return m;
+  }
+  function err(msg) { msg = friendly(msg); $('suErr').textContent = msg || ''; $('suErr').hidden = !msg; }
   function step(n) { [1, 2, 3, 4].forEach(function (i) { $('su' + i).hidden = i !== n; }); $('suClose').hidden = n === 4; err(''); }
   function busy(btn, on, label) { btn.disabled = on; btn.textContent = label; }
   function call(body) { body.appKey = S.PUNCH_APP_KEY; return A.api(body); }
   function net() { err('Could not reach the Weave Time server. Check your connection and try again.'); }
   function open(n) { box.hidden = false; step(n || 1); }
-  function close() { box.hidden = true; st = { email: '', token: '', role: '' }; $('suCode').value = $('suPw').value = $('suPw2').value = ''; }
+  function close() { box.hidden = true; st = { email: '', token: '', role: '' }; $('suCode').value = $('suPw').value = ''; }
+  function toSignIn(email, msg) { close(); $('lEmail').value = email; A.setScreen('login'); A.flash(msg || 'You already have an account. Sign in below.'); $('lPass').focus(); }
   function pickRole(r) { st.role = r; Array.prototype.forEach.call($('suRoles').children, function (b) { b.className = b.getAttribute('data-r') === r ? 'go' : 'ghost'; }); }
   function toForm(j) {
     st.token = j.token || st.token; $('suFor').textContent = 'Setting up ' + st.email;
@@ -45,6 +52,7 @@
     busy(btn, true, 'Sending…');
     call({ action: 'signup_start', email: email }).then(function (j) {
       busy(btn, false, label);
+      if (j.code === 'has_account') return toSignIn(email, j.error);
       if (!j.ok && j.code !== 'wait') return err(j.error || 'Could not send a code.');
       st.email = email; $('suSentTo').textContent = 'We emailed a 6-digit code to ' + email + '. Check spam if you don\'t see it.';
       step(2); if (!j.ok) err(j.error); $('suCode').focus();
@@ -69,15 +77,15 @@
     if (phone.length !== 10) return err('Enter your 10-digit cell number.');
     if (!st.role) return err('Tap Driver, Office, or Agent.');
     if (pw.length < 8) return err('Password must be at least 8 characters.');
-    if (pw !== $('suPw2').value) return err('The two passwords don\'t match.');
     busy(btn, true, 'Creating…');
     call({ action: 'signup_finish', email: st.email, token: st.token, full_name: name, phone: phone, role: st.role, password: pw }).then(function (j) {
       busy(btn, false, 'Create my account');
+      if (j.code === 'has_account') return toSignIn(st.email, j.error);
       if (!j.ok) return err(j.error || 'Could not create the account.');
       var db = A.db();
       db.session = { token: j.sessionToken, expiresAt: j.expiresAt, mustChangePassword: false, employee: j.employee, authNeeded: false };
       db.lastEmail = j.employee.email; db.testMode = { email: j.employee.email, on: false }; A.save();
-      $('suPw').value = $('suPw2').value = ''; step(4); A.render();
+      $('suPw').value = ''; step(4); A.render();
     }, function () { busy(btn, false, 'Create my account'); net(); });
   };
   $('suDone').onclick = function () { close(); A.render(); };
