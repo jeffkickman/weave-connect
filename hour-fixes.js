@@ -1,11 +1,10 @@
-/* Weave Time v24 — missed punch / hour correction requests, and the Approvals screen
-   for Jeff, Marcia Prestwood, and Beverly Prestwood. Pending requests never change hours. */
+/* Weave Time v25 — missed-punch corrections and Approvals (Jeff, Marcia, Beverly).
+   Over-hours stay pending until a manager confirms they were actually worked. Pending never silently drops. */
 (function () {
   'use strict';
   var A = window.WTApp, F = window.WTFlow; if (!A || !F || !window.WT) return;
   var $ = function (id) { return document.getElementById(id); }, esc = A.esc;
   var open = false, sending = false, list = null, noteId = '';
-  function me() { return A.me() || {}; }
   function test() { return !!(A.inTestMode && A.inTestMode()); }
   function wr() { var t = F.totals(); return (t && t.work_rules) || null; }
   function has() { return !!(F.has && F.has('hour_fixes')); }
@@ -66,22 +65,51 @@
       '<div class="row"><button class="go sm" type="button" data-ap="ok" data-kind="' + kind + '" data-id="' + esc(id) + '">Approve</button>' +
       '<button class="ghost sm" type="button" data-ap="no" data-kind="' + kind + '" data-id="' + esc(id) + '">Deny</button></div></div>';
   }
+
+  function dayCard(r) {
+    var id = r.day_id, urls = r.proof_urls || [];
+    var st = r.status === 'info_needed' ? 'wait' : 'wait';
+    var h = '<div class="ad-card attest"><b>' + esc(r.name) + '</b> · ' + esc(A.dayLabel(r.date_ct)) +
+      ' <span class="tag ' + st + '">' + esc(r.status) + '</span>' +
+      '<p>' + esc(String(r.worked_hours)) + ' hours on the clock (limit ' + esc(String(r.limit_hours)) + '). <b>' + esc(String(r.pending_hours)) + ' hours pending</b>. Payable so far: ' + esc(String(r.payable_hours)) + '.</p>';
+    if (r.explanation) h += '<p>' + esc(r.explanation) + '</p>';
+    else h += '<p class="muted">No explanation yet — you can still wait, or ask them to send one.</p>';
+    if (r.proof_note) h += '<p class="muted">Evidence: ' + esc(r.proof_note) + '</p>';
+    if (urls.length) h += '<p>' + urls.map(function (u, i) { return '<a href="' + esc(u) + '" target="_blank" rel="noopener">Photo ' + (i + 1) + '</a>'; }).join(' · ') + '</p>';
+    h += '<label class="chk" style="display:flex;gap:.5rem;align-items:flex-start"><input id="dhCw_' + esc(id) + '" type="checkbox" style="width:auto;margin-top:.2rem"> <span>I confirm these hours were actually worked.</span></label>';
+    h += '<label class="chk" style="display:flex;gap:.5rem;align-items:flex-start"><input id="dhSp_' + esc(id) + '" type="checkbox" style="width:auto;margin-top:.2rem"> <span>I spoke with the employee about the importance of clocking in and out properly.</span></label>';
+    h += '<label for="dhHrs_' + esc(id) + '">Hours actually worked (and approved for pay)</label><input id="dhHrs_' + esc(id) + '" type="number" min="0.25" step="0.25" value="' + esc(String(r.worked_hours)) + '">';
+    h += '<label for="dhNote_' + esc(id) + '">Note (required — document that conversation)</label><textarea id="dhNote_' + esc(id) + '" rows="2" maxlength="800" placeholder="Required"></textarea>';
+    h += '<div class="row"><button class="go sm" type="button" data-dh="ok" data-id="' + esc(id) + '">Approve for pay</button>' +
+      '<button class="ghost sm" type="button" data-dh="info" data-id="' + esc(id) + '">Need more info</button></div>' +
+      '<p class="muted">Unreviewed time stays pending in the payroll CSV. It is never dropped.</p></div>';
+    return h;
+  }
+
+  function pendingLists() {
+    var w = wr() || {}, fixes = (list && list.items) || w.pending_fixes || [], ots = (list && list.overtime) || w.pending_overtime || [], days = (list && list.day_hours) || w.pending_day_hours || [];
+    fixes = fixes.filter(function (r) { return r.status === 'pending'; });
+    ots = ots.filter(function (r) { return r.status === 'pending'; });
+    days = days.filter(function (r) { return r.status === 'pending' || r.status === 'info_needed'; });
+    return { fixes: fixes, ots: ots, days: days };
+  }
+  function approvalsHtml() {
+    var p = pendingLists();
+    return '<p class="muted">Pending items do not change payable hours until you approve them. Over-limit hours stay visible as pending — they are never dropped.</p>' +
+      '<h3>Hours over the limit</h3>' + (p.days.length ? p.days.map(dayCard).join('') : '<p class="muted">None waiting.</p>') +
+      '<h3>Hour corrections</h3>' + (p.fixes.length ? p.fixes.map(function (r) { return itemCard(r, 'fix'); }).join('') : '<p class="muted">None waiting.</p>') +
+      '<h3>Work past 8 hours</h3>' + (p.ots.length ? p.ots.map(function (r) { return itemCard(r, 'ot'); }).join('') : '<p class="muted">None waiting.</p>');
+  }
   function paintApprovals() {
     var tab = $('approvalsTab'), sec = $('approvalsBody');
     if (tab) tab.hidden = !(A.currentScreen() === 'app' && canApprove());
     if (!sec) return;
-    if (A.currentScreen() !== 'app' || !canApprove()) { if (sec) { /* parent section hidden by staff.js */ } return; }
-    var w = wr() || {}, fixes = (list && list.items) || w.pending_fixes || [], ots = (list && list.overtime) || w.pending_overtime || [];
-    fixes = fixes.filter(function (r) { return r.status === 'pending'; });
-    ots = ots.filter(function (r) { return r.status === 'pending'; });
-    var h = '<p class="muted">These requests do not change anyone’s hours until you approve them. Denying a request leaves the original times in place.</p>';
-    h += '<h3>Hour corrections</h3>' + (fixes.length ? fixes.map(function (r) { return itemCard(r, 'fix'); }).join('') : '<p class="muted">None waiting.</p>');
-    h += '<h3>Work past 8 hours</h3>' + (ots.length ? ots.map(function (r) { return itemCard(r, 'ot'); }).join('') : '<p class="muted">None waiting.</p>');
-    sec.innerHTML = h;
+    if (A.currentScreen() !== 'app' || !canApprove()) return;
+    sec.innerHTML = approvalsHtml();
   }
   function refreshList() {
     if (!canApprove() || !F.call) return;
-    call({ action: 'hour_fix_list', status: 'pending' }).then(function (j) { if (j && j.ok) { list = j; paintApprovals(); } }, function () {});
+    call({ action: 'hour_fix_list', status: 'pending' }).then(function (j) { if (j && j.ok) { list = j; paintApprovals(); if (window.WTAdmin && WTAdmin.st && WTAdmin.st.tab === 'fixes') WTAdmin.draw(); } }, function () {});
   }
   function decide(kind, id, decision, note) {
     if (sending) return; sending = true;
@@ -94,6 +122,29 @@
       list = null; noteId = '';
       if (F.load) F.load(true);
       refreshList(); paintMine(); paintApprovals();
+      if (window.WTAdmin && WTAdmin.draw) WTAdmin.draw();
+    }, function () { sending = false; A.flash('Could not reach the office. Try again in a moment.', true); });
+  }
+  function decideDay(id, decision) {
+    var note = (($('dhNote_' + id) && $('dhNote_' + id).value) || '').trim();
+    var body = { action: 'day_hours_decide', day_id: id, decision: decision, decision_note: note };
+    if (decision === 'approved') {
+      var cw = $('dhCw_' + id), sp = $('dhSp_' + id), hrs = $('dhHrs_' + id);
+      if (!cw || !cw.checked) return A.flash('Please confirm the hours were actually worked.', true);
+      if (!sp || !sp.checked) return A.flash('Please confirm you spoke with the employee about clocking in and out properly.', true);
+      if (note.length < 10) return A.flash('Please add a note documenting that conversation.', true);
+      body.confirmed_worked = true;
+      body.spoke_with_employee = true;
+      body.approved_hours = hrs ? hrs.value : '';
+    } else if (note.length < 10) return A.flash('Please leave a note about what else you need.', true);
+    if (sending) return; sending = true;
+    call(body).then(function (j) {
+      sending = false;
+      if (!j || !j.ok) return A.flash((j && j.error) || 'Could not save the decision.', true);
+      A.flash(decision === 'approved' ? 'Approved for pay. The audit trail is saved.' : 'Asked for more information. Hours stay pending.');
+      list = null;
+      if (F.load) F.load(true);
+      refreshList(); paintApprovals();
       if (window.WTAdmin && WTAdmin.draw) WTAdmin.draw();
     }, function () { sending = false; A.flash('Could not reach the office. Try again in a moment.', true); });
   }
@@ -121,6 +172,8 @@
       if (b.dataset.hf === 'cancel') { open = false; return paintMine(); }
       if (b.dataset.hf === 'send') return sendFix();
     }
+    var dh = ev.target.closest('[data-dh]');
+    if (dh) return decideDay(dh.dataset.id, dh.dataset.dh === 'ok' ? 'approved' : 'info_needed');
     var ap = ev.target.closest('[data-ap]'); if (!ap) return;
     var kind = ap.dataset.kind, id = ap.dataset.id, decision = ap.dataset.ap === 'ok' ? 'approved' : 'denied';
     var key = kind + '|' + id, ta = document.querySelector('textarea[data-apn="' + key + '"]');
@@ -134,7 +187,6 @@
     if (canApprove()) refreshList();
   });
 
-  // Admin console tab (Jeff) — same pending list
   function hookAdmin() {
     var W = window.WTAdmin; if (!W || !W.tabs) return;
     if (W.tabs.some(function (t) { return t[0] === 'fixes'; })) return;
@@ -142,13 +194,8 @@
     W.views.fixes = function () {
       if (!has()) return '<p class="muted">The Weave Time server needs the latest update (redeploy the Apps Script) before hour corrections appear here.</p>';
       if (!canApprove()) return '<p class="muted">Hour-fix approval is limited to Jeff, Marcia, and Beverly.</p>';
-      var w = wr() || {}, fixes = (list && list.items) || w.pending_fixes || [], ots = (list && list.overtime) || w.pending_overtime || [];
-      fixes = fixes.filter(function (r) { return r.status === 'pending'; });
-      ots = ots.filter(function (r) { return r.status === 'pending'; });
       refreshList();
-      return '<h2>Hour fixes &amp; overtime requests</h2><p class="muted">Pending requests never change payroll hours until you approve them.</p>' +
-        '<h3>Hour corrections</h3>' + (fixes.length ? fixes.map(function (r) { return itemCard(r, 'fix'); }).join('') : '<p class="muted">None waiting.</p>') +
-        '<h3>Work past 8 hours</h3>' + (ots.length ? ots.map(function (r) { return itemCard(r, 'ot'); }).join('') : '<p class="muted">None waiting.</p>');
+      return '<h2>Hour fixes, overtime, and over-hours review</h2>' + approvalsHtml();
     };
   }
   hookAdmin();

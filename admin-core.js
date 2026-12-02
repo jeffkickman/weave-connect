@@ -48,14 +48,23 @@
   // ---- CSV (payroll) ----
   function cell(v) { var s = v == null ? '' : String(v); if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; }
   function csv(rows) { return rows.map(function (r) { return r.map(cell).join(','); }).join('\r\n') + '\r\n'; }
+  function num(v, d) { v = Number(v); return isFinite(v) ? v : d; }
+  function dayCell(d) {
+    var pay = num(d.payableHours, d.netHours), pend = num(d.pendingHours, 0);
+    var s = pay.toFixed(2);
+    if (pend > 0) s += ' + ' + pend.toFixed(2) + ' pending';
+    return s;
+  }
   function weekCsv(rep) {
     var dates = (rep.employees[0] && rep.employees[0].days.map(function (d) { return d.date; })) || [];
-    var rows = [['Weave Time weekly hours', rep.week_start_sun + ' to ' + rep.week_end_sat, 'Central time', 'Lunch unpaid; breaks paid', rep.role_filter ? 'Only role: ' + rep.role_filter : 'All roles', rep.include_test ? 'INCLUDES TEST shifts' : 'TEST shifts excluded']],
-      head = ['Employee', 'Employee ID', 'Email', 'Roles'].concat(dates, ['Net hours', 'Lunch min', 'Break min', 'Punches', 'Offsite punches', 'Edited punches', 'Shift open', 'Issues']);
+    var pendNote = 'Over-limit hours for W-2 employees stay in Pending hours until a manager approves them; they are not dropped' + (rep.pending_hours_exist ? ' (pending hours exist)' : '');
+    var rows = [['Weave Time weekly hours', rep.week_start_sun + ' to ' + rep.week_end_sat, 'Central time', 'Lunch unpaid; breaks paid (first 15 min)', pendNote, rep.role_filter ? 'Only role: ' + rep.role_filter : 'All roles', rep.include_test ? 'INCLUDES TEST shifts' : 'TEST shifts excluded']],
+      head = ['Employee', 'Employee ID', 'Email', 'Roles', 'Worker type'].concat(dates, ['Payable hours', 'Pending hours', 'Worked hours', 'Lunch min', 'Break min', 'Punches', 'Offsite punches', 'Edited punches', 'Shift open', 'Issues']);
     rows.push(head);
     rep.employees.forEach(function (e) {
-      rows.push([e.full_name, e.employee_id, e.email, (e.roles || []).join(', ')].concat(e.days.map(function (d) { return d.netHours.toFixed(2); }),
-        [e.netHours.toFixed(2), e.lunchMinutes, e.breakMinutes, e.punchCount, e.offsite.length, e.edited.length, e.shiftOpen ? 'YES' : '', (e.issues || []).join('; ')]));
+      var pay = num(e.payableHours, e.netHours), pend = num(e.pendingHours, 0), work = num(e.workedHours, pay + pend);
+      rows.push([e.full_name, e.employee_id, e.email, (e.roles || []).join(', '), e.worker_type || ''].concat(e.days.map(dayCell),
+        [pay.toFixed(2), pend.toFixed(2), work.toFixed(2), e.lunchMinutes, e.breakMinutes, e.punchCount, e.offsite.length, e.edited.length, e.shiftOpen ? 'YES' : '', (e.issues || []).join('; ')]));
     });
     rows.push([]); rows.push(['GUEST punches (not matched to an account)']); rows.push(['Guest name', 'Punch', 'Central time', 'Onsite', 'Guest note', 'Note', 'Place']);
     (rep.guests || []).forEach(function (g) { rows.push([g.employee_name, g.punch_type, g.local_time_ct, g.onsite_status, g.guest_note, g.note, g.location_description]); });
