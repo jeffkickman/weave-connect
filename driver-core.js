@@ -2,7 +2,7 @@
    Field set comes from what drivers already post in Chat at route start / finish (notebook photo + Flex screenshot). */
 (function (root) {
   'use strict';
-  var ROUTES = ['Route 1', '3 Notch', 'Route 9'], VEHICLES = ['New Van', 'Old Van', 'Old T', 'Personal car'];
+  var ROUTES = ['Route 1', '3 Notch', 'Route 9'], VEHICLES = ['Ram Pro 22', 'New Van', 'Old Van', 'Old T', 'Personal car'];
   function blank(v) { return v === undefined || v === null || String(v).trim() === ''; }
   function whole(v) { if (blank(v)) return ''; var s = String(v).trim(); return /^\d{1,5}$/.test(s) ? +s : NaN; }
   function odo(v) { if (blank(v)) return NaN; var s = String(v).trim().replace(/,/g, ''); return /^\d{1,7}(\.\d)?$/.test(s) ? +s : NaN; }

@@ -174,6 +174,7 @@
   function buildPayload(p, appKey, sessionToken) {
     var b = assign(assign({ action: 'punch', appKey: appKey, sessionToken: sessionToken || '' }, punchFields(p)), { source: 'weave-time-web' });
     if (p.isTest) b.is_test = true;
+    if (p.van && p.van.van_id) { b.van_id = p.van.van_id; b.odometer = p.van.odometer === undefined ? '' : p.van.odometer; }   // v23 van mileage (server 15.2; older servers ignore it)
     return b;
   }
   function buildGuestPayload(p, appKey) {
