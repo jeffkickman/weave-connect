@@ -30,6 +30,8 @@
   function n(v, d) { return v === null || v === undefined || v === '' ? '—' : (d ? Number(v).toFixed(d) : String(v)); }
   function money(v) { return v === null || v === undefined ? '—' : '$' + Number(v).toFixed(2); }
   function flag(f) { var x = FLAG[f]; return x ? '<span class="pv-flag' + (x[1] ? ' red' : '') + '">' + x[0] + '</span>' : ''; }
+  function payTypeOf(it) { var pk = it.person_key, r = ''; items().forEach(function (i) { if (i.kind === 'pay' && i.person_key === pk) r = (i.mark && i.mark.corrected && i.mark.corrected.pay_type) || (i.loaded || {}).pay_type || ''; }); return r; }
+  function needsHours(it) { return it.kind === 'hours' && !it.mark && (it.loaded || {}).hours == null && payTypeOf(it) === 'hourly' && !/covered by weekly default/.test((it.loaded || {}).notes || ''); }   // hourly people: hours must be typed in (✎), never blindly verified
   function items() { return (st.w && st.w.items) || []; }
   function byId(id) { return items().filter(function (i) { return i.item_id === id; })[0]; }
   function locked() { return !!(st.w && st.w.locked); }
@@ -85,7 +87,7 @@
   // ----- drawing -----
   function cellVal(it) {
     var l = it.loaded || {};
-    if (it.kind === 'hours') return n(l.hours, 2) + (l.hours == null ? '' : ' h');
+    if (it.kind === 'hours') return l.hours == null && payTypeOf(it) === 'hourly' ? '<span style="color:#b45309;font-weight:700">enter hours</span>' : n(l.hours, 2) + (l.hours == null ? '' : ' h');
     if (it.kind === 'packages') return n(l.packages);
     return l.route ? esc(l.route) : (l.status === 'not_in_file' ? 'none' : '—');
   }
@@ -117,7 +119,7 @@
     var v = function (k) { return c[k] !== undefined ? c[k] : (l[k] == null ? '' : l[k]); };
     var num = function (k, lab, step) { return '<label>' + lab + '</label><input type="number" inputmode="decimal" step="' + (step || 'any') + '" min="0" data-pv-f="' + k + '" value="' + esc(v(k)) + '">'; };
     if (it.verifyNote) f = '<p><b>This line is on hold or needs a rate.</b> Add a note to verify it as it is, or use ✎ to correct it.</p>';
-    else if (it.kind === 'hours') f = num('hours', 'Hours worked', '0.01') + (w.hours != null ? '<button type="button" class="ghost sm" data-pv-use="' + w.hours + '">Use Weave clock: ' + Number(w.hours).toFixed(2) + ' h</button>' : '');
+    else if (it.kind === 'hours') f = (needsHours(it) ? '<p><b>No hours were loaded for this hourly person.</b> Type the hours worked (or tap Use Weave clock).</p>' : '') + num('hours', 'Hours worked', '0.01') + (w.hours != null ? '<button type="button" class="ghost sm" data-pv-use="' + w.hours + '">Use Weave clock: ' + Number(w.hours).toFixed(2) + ' h</button>' : '');
     else if (it.kind === 'packages') f = num('packages', 'Packages delivered (total)', '1') + num('packages_confirmed', 'Confirmed', '1') + num('packages_disputed', 'Disputed', '1');
     else if (it.kind === 'rtpkg') f = num('packages', 'Packages (route total)', '1') + '<label>Driver(s)</label><input type="text" maxlength="120" data-pv-f="driver" value="' + esc(v('driver')) + '">';
     else if (it.kind === 'route') f = '<label>Route</label><input type="text" maxlength="80" data-pv-f="route" value="' + esc(v('route')) + '">';
@@ -201,7 +203,7 @@
     if (hot.length) h += '<h3>Needs attention first (' + hot.length + ')</h3>' + hot.map(payCard).join('');
     var days = {}, rdays = {}; items().forEach(function (i) { if (i.kind === 'rtpkg') (rdays[i.date] = rdays[i.date] || []).push(i); else if (i.kind !== 'pay') (days[i.date] = days[i.date] || []).push(i); });
     Object.keys(days).sort().forEach(function (d) {
-      var clean = days[d].filter(function (i) { return !i.mark && !i.flag; }).map(function (i) { return i.item_id; });
+      var clean = days[d].filter(function (i) { return !i.mark && !i.flag && !needsHours(i); }).map(function (i) { return i.item_id; });
       h += '<div class="pv-day"><h3 style="flex:1">' + esc(dayName(d)) + '</h3>' + (!locked() && clean.length ? '<button type="button" class="ghost sm" data-pv-day="' + esc(clean.join(',')) + '">✓ all unflagged (' + clean.length + ')</button>' : '') + '</div>' + dayRows(d, days[d]);
     });
     if (Object.keys(rdays).length) {
@@ -223,10 +225,11 @@
     var t;
     if ((t = ev.target.closest('[data-pv-ok]'))) { var it = byId(t.dataset.pvOk); if (!it) return;
       if (it.needs_note) { it.verifyNote = true; st.edit = it.item_id; return draw(); }
+      if (needsHours(it)) { it.verifyNote = false; st.edit = it.item_id; return draw(); }
       return send([{ item_id: it.item_id, mark: 'verified' }]); }
     if ((t = ev.target.closest('[data-pv-fix]'))) { var f = byId(t.dataset.pvFix); if (f) { f.verifyNote = false; st.edit = st.edit === f.item_id ? '' : f.item_id; draw(); } return; }
-    if ((t = ev.target.closest('[data-pv-row]'))) { return send(t.dataset.pvRow.split(',').map(byId).filter(function (i) { return i && !i.mark; }).map(function (i) { return { item_id: i.item_id, mark: 'verified' }; })); }
-    if ((t = ev.target.closest('[data-pv-day]'))) { return send(t.dataset.pvDay.split(',').map(byId).filter(function (i) { return i && !i.mark; }).map(function (i) { return { item_id: i.item_id, mark: 'verified' }; })); }
+    if ((t = ev.target.closest('[data-pv-row]'))) { return send(t.dataset.pvRow.split(',').map(byId).filter(function (i) { return i && !i.mark && !needsHours(i); }).map(function (i) { return { item_id: i.item_id, mark: 'verified' }; })); }
+    if ((t = ev.target.closest('[data-pv-day]'))) { return send(t.dataset.pvDay.split(',').map(byId).filter(function (i) { return i && !i.mark && !needsHours(i); }).map(function (i) { return { item_id: i.item_id, mark: 'verified' }; })); }
     if ((t = ev.target.closest('[data-pv-open]'))) { st.open[t.dataset.pvOpen] = true; return draw(); }
     if ((t = ev.target.closest('[data-pv-cancel]'))) { st.edit = ''; return draw(); }
     if ((t = ev.target.closest('[data-pv-use]'))) { var inp = t.parentNode.querySelector('[data-pv-f="hours"]'); if (inp) inp.value = t.dataset.pvUse; return; }
