@@ -7,7 +7,7 @@
   var A = window.WTApp; if (!A) return;
   var KEY = 'weave-time-mode-v1', ORDER = ['driver', 'agent', 'employee', 'member'];
   var LABEL = { driver: 'Driver', agent: 'Agent', employee: 'Employee', member: 'Member' };
-  var MODIFIERS = ['contractor', 'cardholder'];   // pay type / card flags: they never make a mode of their own
+  var MODIFIERS = ['contractor', 'cardholder', 'payroll_verifier'];   // pay type / card / payroll-check flags: they never make a mode of their own
   var raw = A.me, cache = { e: null, m: '', v: null };
   function rolesOf(e) { return e && e.roles && e.roles.length ? e.roles.slice() : (e && e.role ? [e.role] : []); }
   function modesOf(e) {
