@@ -90,3 +90,10 @@ The Loom is still Jeff’s Ask Weave feed. Harvest writes `type=harvest` rows th
   - **Members tab** (Agent mode only, and only when the server reports `member_lookup` — server v15 with the book connected): first name + last name + date of birth + a reason. The agent of record sees everything on file; any other agent sees name, date of birth, the plan/agent history and the current agent of record. Results are never stored on the phone and clear after 10 minutes. Every lookup is logged on the server.
   - **Wide screens** (desktop, Chromebook, Mac, iPad landscape, 900 px+): wider page, clock cards in two columns. Phones are unchanged.
   - Tests: `tests/headless-v21.js` (weave-infra), plus the v20 and My week headless suites.
+
+## v27 (Dec 6, 2026) — Payroll check (needs server build 15.3)
+- New **Payroll** tab, shown only to people with the `payroll_verifier` flag (managers do not get it). The server checks the flag on every payroll request.
+- `payroll-gate.js` is the only always-loaded piece: it makes no request and loads `payroll-verify.js` only when the tab is opened, so clock-in is unchanged.
+- The week is laid out day by day (Sun–Sat). Each person's hours, packages and route are separate items, each marked ✓ Verified or ✎ Corrected (with an optional note); one weekly pay line per person (pay type, rate and its parts, adjustments, HOLD / rate-needed reason). HOLD / rate-needed pay lines are shown first and need a note to verify.
+- "Payroll complete, I attest this is accurate" stays off until every item is marked; it locks the week with the checker's name and the Central time.
+- No pay data lives in this repo or on GitHub Pages: the screen reads it from the private Weave Time sheet after sign-in.
