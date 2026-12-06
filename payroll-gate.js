@@ -12,7 +12,7 @@
     if (window.WTPayroll) return Promise.resolve(window.WTPayroll);
     if (st.loading) return st.loading;
     st.loading = new Promise(function (ok, bad) {
-      var s = document.createElement('script'); s.src = 'payroll-verify.js?v=27';
+      var s = document.createElement('script'); s.src = 'payroll-verify.js?v=30';
       s.onload = function () { ok(window.WTPayroll); }; s.onerror = function () { st.loading = null; bad(new Error('Could not load the payroll screen.')); };
       document.head.appendChild(s);
     });
