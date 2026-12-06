@@ -96,11 +96,14 @@
   };
   $('noteCancel').onclick = function () { pendingCapture = null; $('notePanel').hidden = true; flash('Punch cancelled — nothing saved.', true); };
 
+  var punchExtra = null;   // v23: van + odometer from the van step (drivers), attached to this one punch
   function employeePunch(type, preset) {
-    if (!WT.canPunch(modePs(), type)) return flash('That punch is not allowed right now.', true);
-    var e = me();
+    if (!WT.canPunch(modePs(), type)) { punchExtra = null; return flash('That punch is not allowed right now.', true); }
+    if (!punchExtra && window.WTVan && window.WTVan.intercept(type, preset)) return;   // shows the one-step van panel; it calls punchWith
+    var e = me(), extra = punchExtra; punchExtra = null;
     capture(type, function (rec) {
       rec.ownerEmail = e.email; rec.name = e.full_name; rec.empId = e.employee_id || '';
+      if (extra && extra.van_id) rec.van = { van_id: extra.van_id, odometer: extra.odometer, photoKey: extra.photoKey || '' };
       if (inTestMode()) rec.isTest = true;
       db.punches.push(rec); save();
       flash(WT.TYPES[rec.type] + ' saved' + (rec.isTest ? ' (TEST)' : '') + ' at ' + shortTime(rec.ts) + ' — ' + WT.locationLabel(rec));
@@ -221,7 +224,7 @@
   });
 
   window.WTApp = {
-    db: function () { return db; }, save: save, punch: employeePunch, api: api, render: render, flash: flash, capture: capture, syncAll: syncAll,
+    db: function () { return db; }, save: save, punch: employeePunch, punchWith: function (type, preset, extra) { punchExtra = extra || { none: true }; employeePunch(type, preset); }, api: api, render: render, flash: flash, capture: capture, syncAll: syncAll,
     endpointReady: endpointReady, me: me, authLost: authLost, esc: esc, hm: hm, dayLabel: dayLabel, currentScreen: function () { return currentScreen(); }, shortTime: shortTime, setScreen: function (s) { screen = s; render(); }, inTestMode: inTestMode,
     on: function (name, fn) { listeners.push([name, fn]); }, settings: S,
     start: function () {
