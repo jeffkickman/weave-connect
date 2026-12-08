@@ -91,6 +91,14 @@ The Loom is still Jeff’s Ask Weave feed. Harvest writes `type=harvest` rows th
   - **Wide screens** (desktop, Chromebook, Mac, iPad landscape, 900 px+): wider page, clock cards in two columns. Phones are unchanged.
   - Tests: `tests/headless-v21.js` (weave-infra), plus the v20 and My week headless suites.
 
+## v31 (Dec 7, 2026) — Member search (needs server build 15.4)
+
+- Agent mode gets a **Members** tab, and Jeff's admin console gets a **Members** tab, only when the server says member search is on. On older servers nothing changes and no member calls are made.
+- One search box: type a name, part of a name, phone, birthday or part of an address. Results show just enough to tell people apart and the agent of record (a name, a writing number only when no name is known, or "No AOR on file").
+- Opening a person shows phone, address, birthday, plans and agents by plan type, and activity (who looked them up, notes). Activity never means ownership.
+- No match: **Save as new prospect** sends the entry to the server's queue. Never type an SSN or Medicare number.
+- Member data is never in this repo or stored on the phone; it stays on the server and the screen clears after 10 minutes.
+
 ## v27 (Dec 6, 2026) — Payroll check (needs server build 15.3)
 - New **Payroll** tab, shown only to people with the `payroll_verifier` flag (managers do not get it). The server checks the flag on every payroll request.
 - `payroll-gate.js` is the only always-loaded piece: it makes no request and loads `payroll-verify.js` only when the tab is opened, so clock-in is unchanged.
