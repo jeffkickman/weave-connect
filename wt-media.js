@@ -1,3 +1,5 @@
+/*! © 2026 Jeffery Watson / Watson Agency LLC. All rights reserved. Proprietary and confidential. */
+/* weave-fp: build=v15.7-v34 owner=Jeffery Watson / Watson Agency LLC */
 /* Weave Time — browser helpers for photos: shrink images, on-phone OCR (Tesseract.js, loaded from a CDN only the first time
    someone reads a photo), and an IndexedDB store so queued photos survive offline / app restarts without filling localStorage. */
 (function () {
@@ -36,10 +38,20 @@
       return toBlob(up, 0.7).then(function (b) { return { upload: b, ocrCanvas: oc, thumb: th }; });
     });
   }
-  function ocr(canvas, onPct) {
-    return loadTesseract().then(function (T) {
-      return T.recognize(canvas, 'eng', { logger: function (m) { if (onPct && m && m.status === 'recognizing text') onPct(Math.round((m.progress || 0) * 100)); } });
+  // opts (optional): { onStatus(status, 0..1) for "loading ..." / "recognizing text" phases, timeoutMs: give up (reject) after this long so the screen never waits forever }
+  function ocr(canvas, onPct, opts) {
+    opts = opts || {};
+    var work = loadTesseract().then(function (T) {
+      return T.recognize(canvas, 'eng', { logger: function (m) {
+        if (!m) return;
+        if (opts.onStatus) { try { opts.onStatus(String(m.status || ''), m.progress || 0); } catch (e) {} }
+        if (onPct && m.status === 'recognizing text') onPct(Math.round((m.progress || 0) * 100));
+      } });
     }).then(function (r) { return (r && r.data && r.data.text) || ''; });
+    if (!opts.timeoutMs) return work;
+    var timer, limit = new Promise(function (res, rej) { timer = setTimeout(function () { rej(new Error('Reading the receipt is taking too long. Type the values instead.')); }, opts.timeoutMs); });
+    work.then(function () { clearTimeout(timer); }, function () { clearTimeout(timer); });
+    return Promise.race([work, limit]);
   }
   function b64(blob) {
     return new Promise(function (res, rej) { var fr = new FileReader(); fr.onload = function () { res(String(fr.result).split(',')[1] || ''); }; fr.onerror = function () { rej(fr.error); }; fr.readAsDataURL(blob); });

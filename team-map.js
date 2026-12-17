@@ -1,3 +1,5 @@
+/*! © 2026 Jeffery Watson / Watson Agency LLC. All rights reserved. Proprietary and confidential. */
+/* weave-fp: build=v15.7-v34 owner=Jeffery Watson / Watson Agency LLC */
 /* Weave Time v20 — Team map for managers and admins: who is at the office, out delivering, or idle/away, plus
    check flags (over 8 h, no lunch, long stop, parked at the lot with no route…). Needs server v14 (team_live).
    Home addresses are never shown: the server sends no pin for anyone at home. */
@@ -16,7 +18,7 @@
       st.loading = false; st.at = Date.now();
       if (j && j.ok) { st.data = j; st.err = ''; } else st.err = (j && j.error) === 'forbidden' ? 'The team map is for managers.' : ((j && j.error) || 'Could not load the team map.');
       draw();
-    }, function () { st.loading = false; st.err = 'Could not reach the Weave Time server.'; draw(); });
+    }, function () { st.loading = false; st.err = 'Could not reach the Weave server.'; draw(); });
   }
   function flagBtns(f) { return ' <button class="ghost sm" type="button" data-tm-flag="' + esc(f.flag_id) + '" data-tm-st="ok">OK</button><button class="ghost sm" type="button" data-tm-flag="' + esc(f.flag_id) + '" data-tm-st="problem">Problem</button>'; }
   function person(p) {

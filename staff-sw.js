@@ -1,6 +1,8 @@
+/*! © 2026 Jeffery Watson / Watson Agency LLC. All rights reserved. Proprietary and confidential. */
+/* weave-fp: build=v15.7-v34 owner=Jeffery Watson / Watson Agency LLC */
 /* Weave Time service worker: network-first for the staff app, cached copy when offline. */
-var CACHE = 'weave-time-v31';
-var ASSETS = ['staff.html', 'staff-config.js', 'staff-core.js', 'staff.js', 'modes.js', 'agent-lookup.js', 'staff-auth.js', 'signup.js', 'staff-pw.js', 'staff-ping.js', 'admin-core.js', 'admin.js', 'admin-more.js', 'admin-people.js', 'driver-core.js', 'driver.js', 'admin-routes.js', 'ocr-core.js', 'wt-media.js', 'undelivered.js', 'autofill.js', 'admin-undelivered.js', 'suggestions.js', 'receipts-core.js', 'receipts.js', 'notices.js', 'team-hours.js', 'my-week-core.js', 'my-week.js', 'day-flow.js', 'attest.js', 'van-mileage.js', 'work-rules.js', 'hour-fixes.js', 'team-map.js', 'admin-suggest.js', 'admin-receipts.js', 'payroll-gate.js', 'staff.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
+var CACHE = 'weave-time-v34';
+var ASSETS = ['staff.html', 'staff-config.js', 'staff-core.js', 'staff.js', 'modes.js', 'agent-lookup.js', 'staff-auth.js', 'signup.js', 'staff-pw.js', 'staff-ping.js', 'admin-core.js', 'admin.js', 'admin-more.js', 'admin-people.js', 'driver-core.js', 'route-cards.js', 'driver.js', 'admin-routes.js', 'ocr-core.js', 'wt-media.js', 'undelivered.js', 'autofill.js', 'route-prefill.js', 'route-prefill-core.js', 'admin-undelivered.js', 'suggestions.js', 'receipts-core.js', 'receipts.js', 'notices.js', 'team-hours.js', 'my-week-core.js', 'my-week.js', 'day-flow.js', 'attest.js', 'van-mileage.js', 'work-rules.js', 'hour-fixes.js', 'team-map.js', 'admin-suggest.js', 'admin-receipts.js', 'payroll-gate.js', 'hr-payroll.js', 'neighbor.js', 'owner.js', 'comms.js', 'jobs.js', 'layout.js', 'thread.js', 'mytime.js', 'about.js', 'crew.js', 'payback.js', 'staff.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(ASSETS); }).then(function () { return self.skipWaiting(); }));
 });
@@ -22,7 +24,7 @@ self.addEventListener('fetch', function (e) {
 // v20: reminders sent by the Weave push sender (break over 15 min, lunch at 4 h, 8 h, Saturday "are your totals right?").
 self.addEventListener('push', function (e) {
   var d = {}; try { d = e.data ? e.data.json() : {}; } catch (x) { d = { body: e.data ? e.data.text() : '' }; }
-  e.waitUntil(self.registration.showNotification(d.title || 'Weave Time', { body: d.body || 'Open Weave Time.', tag: d.tag || 'weave', icon: 'icons/icon-192.png', badge: 'icons/icon-192.png', data: { url: d.url || 'staff.html' } }));
+  e.waitUntil(self.registration.showNotification(d.title || 'Weave', { body: d.body || 'Open Weave.', tag: d.tag || 'weave', icon: 'icons/icon-192.png', badge: 'icons/icon-192.png', data: { url: d.url || 'staff.html' } }));
 });
 self.addEventListener('notificationclick', function (e) {
   e.notification.close();
