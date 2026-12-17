@@ -1,3 +1,5 @@
+/*! © 2026 Jeffery Watson / Watson Agency LLC. All rights reserved. Proprietary and confidential. */
+/* weave-fp: build=v15.7-v34 owner=Jeffery Watson / Watson Agency LLC */
 /* Weave Time — Jeff's admin view (role = admin): shell, Live, Week. Timeline / Punches / Employees are in admin-more.js.
    Only rendered for admin sessions; every admin call is re-checked by the server (role + session). */
 (function () {
@@ -20,14 +22,14 @@
     for (var k in body || {}) b[k] = body[k];
     return A.api(b).then(function (j) {
       if (!j.ok && j.authError) { A.authLost(); throw new Error('Please sign in again.'); }
-      if (!j.ok) throw new Error(j.error === 'forbidden' ? 'Not allowed.' : /Unknown action|unknown_admin/i.test(j.error || '') ? 'The Weave Time server needs the latest update (redeploy the Apps Script).' : (j.error || 'Request failed.'));
+      if (!j.ok) throw new Error(j.error === 'forbidden' ? 'Not allowed.' : /Unknown action|unknown_admin/i.test(j.error || '') ? 'The Weave server needs the latest update (redeploy the Apps Script).' : (j.error || 'Request failed.'));
       return j;
     });
   }
   function pill(state) { var t = { on: 'On the clock', lunch: 'At lunch', 'break': 'On break', off: 'Off' }[state] || state; return '<span class="pill p-' + esc(state) + '">' + esc(t) + '</span>'; }
   function onsitePill(s) { return s === 'onsite' ? '<span class="pill p-on">Onsite</span>' : s === 'offsite' ? '<span class="pill p-bad">Offsite</span>' : '<span class="pill">No location</span>'; }
   function mapsBtn(link, label) { return link ? '<a class="btn-s" target="_blank" rel="noopener" href="' + esc(link) + '">' + esc(label || 'Google Maps') + '</a>' : ''; }
-  function fail(e) { A.flash(e && e.message ? e.message : 'Could not reach the Weave Time server.', true); }
+  function fail(e) { A.flash(e && e.message ? e.message : 'Could not reach the Weave server.', true); }
   function download(name, text) {
     var blob = new Blob([text], { type: 'text/csv;charset=utf-8' }), a = document.createElement('a');
     a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);

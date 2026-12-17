@@ -1,8 +1,10 @@
+/*! © 2026 Jeffery Watson / Watson Agency LLC. All rights reserved. Proprietary and confidential. */
+/* weave-fp: build=v15.7-v34 owner=Jeffery Watson / Watson Agency LLC */
 /* Weave Time — driver screens: Start Route (after Clock In) and End Route. Drafts live on the phone (localStorage) and
    route posts queue offline like punches. Admins get the same form as a "Test driver screen" that only writes TEST rows. */
 (function () {
   'use strict';
-  var A = window.WTApp, D = window.WTD; if (!A || !D) return;
+  var A = window.WTApp, D = window.WTD, C = window.WTRouteCards; if (!A || !D) return;
   var $ = function (id) { return document.getElementById(id); }, esc = A.esc, S = A.settings;
   var allowTest = true, busy = false, lastToday = 0, mounts = {};
   function db() { var d = A.db(); d.routes = d.routes || []; d.routeDrafts = d.routeDrafts || {}; return d; }
@@ -20,11 +22,25 @@
   }
   function syncText(s, err) { return s === 'synced' ? '<span class="tag on">saved</span>' : s === 'waiting' ? '<span class="tag na">on phone — waiting for server update</span>' : s === 'error' ? '<span class="tag off">' + esc(err || 'not saved') + '</span>' : '<span class="tag na">on phone — sending…</span>'; }
   function startReview(s, startedAt) { return D.startReviewHtml(s, startedAt ? A.shortTime(startedAt) : '', esc); }
+  // v34 (Jeff, Dec 16, revision): default to an office van; anyone may pick "Own car". Approval is recorded by the server (standing / pending).
+  function vehSel(f) {
+    if (!C) return sel('vehicle', f.vehicle, D.VEHICLES, f.vehicleOther, 'Vehicle');
+    var vans = D.VEHICLES.filter(function (v) { return !/^(personal car|own car)$/i.test(v); });
+    var cur = f.vehicle || '';
+    if (!cur) cur = vans[0];
+    var opts = vans.concat(['Own car']).concat(['Other']);
+    var shown = /^(personal car|own car)$/i.test(cur) ? 'Own car' : cur;
+    return '<label>Vehicle</label><select data-f="vehicle"><option value="">Choose…</option>' + opts.map(function (o) { return '<option' + (o === shown ? ' selected' : '') + '>' + esc(o) + '</option>'; }).join('') + '</select>' +
+      (shown === 'Other' ? '<input data-f="vehicleOther" value="' + esc(f.vehicleOther || '') + '" placeholder="Type it" autocomplete="off">' : '') +
+      '';
+  }
   function startForm(preview) {
     var f = draft().start, w = D.startWarnings(f), test = testNow() || preview;
-    return '<h2>' + (test ? 'Start TEST Route' : 'Start Route') + '</h2>' + (preview || testNow() ? '<div class="banner">TEST — this route is never posted or counted.</div>' : '') +
+    if (C && !f.vehicle) { f.vehicle = D.VEHICLES.filter(function (v) { return !/^(personal car|own car)$/i.test(v); })[0]; A.save(); }   // default: office van
+    return (C ? C.clockHtml() : '') + '<h2>' + (test ? 'Start TEST Route' : 'Start Route') + '</h2>' + (preview || testNow() ? '<div class="banner">TEST — this route is never posted or counted.</div>' : '') +
+      '<p class="muted">Driver: <b>' + esc(me().full_name || me().name || me().email || '') + '</b></p>' +
       '<p class="muted">Fill this in before you leave, from your notebook / Flex screen.</p>' +
-      sel('route', f.route, D.ROUTES, f.routeOther, 'Route') + sel('vehicle', f.vehicle, D.VEHICLES, f.vehicleOther, 'Vehicle') +
+      sel('route', f.route, D.ROUTES, f.routeOther, 'Route') + vehSel(f) +
       inp('start_odometer', f.start_odometer, 'Starting mileage (odometer)', 'decimal', 'e.g. 74029.1') + inp('start_packages', f.start_packages, 'Total packages') +
       '<label>Totes / bags (color or label + packages in it)</label>' + (f.totes || []).map(function (x, i) {
         return '<div class="row"><input data-tote="' + i + '" data-k="label" value="' + esc(x.label || '') + '" placeholder="e.g. Black 473" autocomplete="off"><input data-tote="' + i + '" data-k="packages" value="' + esc(x.packages || '') + '" inputmode="numeric" placeholder="pkgs" style="max-width:6rem"></div>'; }).join('') +
@@ -32,29 +48,32 @@
       inp('overflow_count', f.overflow_count, 'Overflow / loose bags (packages that did not fit in a tote)') + inp('start_stops', f.start_stops, 'Stops on Flex (optional)') +
       '<label>Note (optional)</label><textarea data-f="start_note" rows="2" maxlength="500">' + esc(f.start_note || '') + '</textarea>' +
       '<p class="muted" data-live style="color:#8a6d1f">' + esc(w.join(' ')) + '</p><p class="err" data-err hidden></p>' +
-      '<button class="go big" type="button" data-drv="start">' + (test ? 'Submit TEST Start Route' : 'Start Route') + '</button>';
+      '<button class="go big" type="button" data-drv="start"' + (D.validateStart(f, allowTest, preview).length ? ' disabled' : '') + '>' + (test ? 'Submit TEST Start Route' : 'Start Route') + '</button>';
   }
+  function cardImg(src, alt) { return src ? '<img class="drvCardImg" alt="' + alt + '" src="' + src + '">' : ''; }
   function progressView(r) {
     var s = r.start;
-    return '<h2>Route in progress — ' + esc(s.route_name) + (s.is_test ? ' <span class="tag off">TEST</span>' : '') + '</h2>' +
+    return (C ? C.clockHtml() : '') + '<h2>Route in progress — ' + esc(s.route_name) + (s.is_test ? ' <span class="tag off">TEST</span>' : '') + '</h2>' +
       '<p class="muted">Started ' + esc(A.shortTime(r.startedAt)) + ' · ' + esc(s.vehicle) + ' ' + syncText(r.startSync, r.err) + '</p>' +
-      startReview(s, r.startedAt) +
-      '<button class="go big" type="button" data-drv="toend">' + (s.is_test ? 'End of TEST route' : 'End of route: delivered / returned') + '</button>';
+      startReview(s, r.startedAt) + cardImg(r.startCard, 'Route Start card') +
+      '<button class="go big" type="button" data-drv="toend">' + (s.is_test ? 'End of TEST route' : 'Finish route: delivered / returned / undeliverable') + '</button>';
   }
+  function finishBlocked(g, s) { if (D.validateFinish(g, s).length) return true; if (C) { var rc = C.reconcile(g, s); if (!rc.ok) return true; } return false; }
   function endForm(r) {
     var g = draft().finish, s = r.start, m = D.miles(s.start_odometer, g.end_odometer), c = D.finishCheck(g, s);
-    return '<h2>End of route — ' + esc(s.route_name) + (s.is_test ? ' <span class="tag off">TEST</span>' : '') + '</h2>' +
+    return (C ? C.clockHtml() : '') + '<h2>Finish Route — ' + esc(s.route_name) + (s.is_test ? ' <span class="tag off">TEST</span>' : '') + '</h2>' +
       startReview(s, r.startedAt) +
       (r.finishSync === 'error' ? '<p class="err">' + esc(r.err || 'Not saved') + '</p>' : '') +
       inp('end_odometer', g.end_odometer, 'Ending mileage (odometer)', 'decimal') + '<p class="muted" data-miles>' + (m != null ? m + ' miles driven' : '') + '</p>' +
-      inp('delivered_packages', g.delivered_packages, 'Packages delivered') + inp('returned_packages', g.returned_packages, 'Packages returned / undelivered (0 if none)') +
+      inp('delivered_packages', g.delivered_packages, 'Packages delivered') + inp('returned_packages', g.returned_packages, 'Packages returned (0 if none)') +
+      (C ? inp('undeliverable_packages', g.undeliverable_packages, 'Packages undeliverable (0 if none)') + '<label>Note (required if the counts do not add up to ' + esc(String(s.start_packages)) + ' loaded)</label><textarea data-f="reconcile_note" rows="2" maxlength="800">' + esc(g.reconcile_note || '') + '</textarea>' : '') +
       (D.whole(g.returned_packages) > 0 ? '<label>Why did they come back?</label><input data-f="returned_reasons" value="' + esc(g.returned_reasons || '') + '" placeholder="e.g. business closed, no access, wrong address" autocomplete="off">' : '') +
       inp('missing_packages', g.missing_packages, 'Missing packages (optional)') + inp('damaged_packages', g.damaged_packages, 'Damaged packages (optional)') +
       inp('successful_stops', g.successful_stops, 'Successful stops on Flex (optional)') + inp('unsuccessful_stops', g.unsuccessful_stops, 'Unsuccessful / problem stops (optional)') +
       '<label>Notes (optional; required if anything is missing or damaged)</label><textarea data-f="end_note" rows="2" maxlength="800">' + esc(g.end_note || '') + '</textarea>' +
       '<p class="muted" data-live>' + (c ? 'Check: ' + esc(c.text) : '') + '</p><p class="err" data-err hidden></p>' +
       '<div class="row"><button class="ghost" type="button" data-drv="back">Back</button><button class="ghost" type="button" data-drv="clearend">Clear form</button></div>' +
-      '<button class="go big" type="button" data-drv="finish">' + (s.is_test ? 'Submit TEST end of route' : 'Save end-of-route counts') + '</button>';
+      '<button class="go big" type="button" data-drv="finish"' + (finishBlocked(g, s) ? ' disabled' : '') + '>' + (s.is_test ? 'Submit TEST Finish Route' : 'Finish Route') + '</button>';
   }
   function doneList(preview) {
     var rs = mine().filter(function (r) { return today(r) && (!isOpen(r) || r.startSync === 'error') && !!r.preview === !!preview; });
@@ -64,7 +83,7 @@
       return '<li><b>' + esc(r.start.route_name) + '</b>' + (r.start.is_test ? ' <span class="tag off">TEST</span>' : '') + ' · ' + esc(A.shortTime(r.startedAt)) + (r.finishedAt ? '–' + esc(A.shortTime(r.finishedAt)) : '') +
         (sv.miles ? ' · ' + esc(sv.miles) + ' mi' : '') + ' ' + syncText(r.finishSync || r.startSync, r.err) + (sv.end_post_status ? ' <span class="muted">' + esc(D.postLabel(sv.end_post_status)) + '</span>' : '') +
         (r.startSync === 'error' ? '<div class="row"><button class="ghost sm" type="button" data-drv="edit" data-cid="' + esc(r.cid) + '">Fix &amp; resend</button><button class="ghost sm" type="button" data-drv="discard" data-cid="' + esc(r.cid) + '">Discard</button></div>' : '') +
-        (t ? '<details><summary class="muted">What gets posted</summary><pre style="white-space:pre-wrap;font-size:.8rem">' + esc(t) + '</pre></details>' : '') + '</li>'; }).join('') + '</ul>';
+        cardImg(r.finishCard, 'Route Finished card') + (t ? '<details><summary class="muted">What gets posted</summary><pre style="white-space:pre-wrap;font-size:.8rem">' + esc(t) + '</pre></details>' : '') + '</li>'; }).join('') + '</ul>';
   }
   function body(preview) {
     var open = mine().filter(function (r) { return isOpen(r) && !!r.preview === !!preview && r.startSync !== 'error'; })[0];
@@ -74,8 +93,7 @@
         (routeTest ? 'You have a TEST route open. Enter test mode to continue it.' : 'You have a real route open. Exit test mode to continue it.') + '</p>' + startReview(open.start, open.startedAt) + doneList(preview);
       return (draft().endOpen ? endForm(open) : progressView(open)) + doneList(preview);
     }
-    if (preview || onClock()) return startForm(preview) + doneList(preview);
-    return '<h2>Route</h2><p class="muted">Clock in first, then the Start Route form appears here.</p>' + doneList(false);
+    return startForm(preview) + doneList(preview);   // v34: routes don't need a clock-in
   }
   function paint(el, preview, force) {
     if (!el) return; var key = JSON.stringify([preview, onClock(), allowTest, mine().map(function (r) { return [r.cid, r.startSync, r.finishSync, !!r.finish, r.server && r.server.end_post_status]; })]);
@@ -90,6 +108,8 @@
     if (!open && lv) lv.textContent = D.startWarnings(f).join(' ');
     if (o && lv) { var c = D.finishCheck(f, o.start); lv.textContent = c ? 'Check: ' + c.text : ''; }
     if (o && mi) { var m = D.miles(o.start.start_odometer, f.end_odometer); mi.textContent = m != null ? m + ' miles driven' : ''; }
+    var sb = el.querySelector('[data-drv="start"]'); if (sb && !open) sb.disabled = D.validateStart(f, allowTest, false).length > 0;
+    var fb = el.querySelector('[data-drv="finish"]'); if (fb && o) { fb.disabled = finishBlocked(f, o.start); if (C && lv) { lv.textContent = 'Check: ' + C.reconcile(f, o.start).text; } }
   }
   document.addEventListener('input', function (ev) {
     var t = ev.target, h = holder(t); if (!h) return;
@@ -106,15 +126,22 @@
     if (a === 'back') { d.endOpen = false; A.save(); return paint(h.el, h.preview, true); }
     if (a === 'clearend') { if (!window.confirm('Clear the end-route form? Starting numbers stay. Anything you typed here and have not submitted will be erased.')) return; d.finish = {}; A.save(); return paint(h.el, h.preview, true); }
     if (a === 'start') {
+      if (C && !d.start.vehicle) d.start.vehicle = D.VEHICLES.filter(function (v) { return !/^(personal car|own car)$/i.test(v); })[0];
       var e = D.validateStart(d.start, allowTest, h.preview); if (e.length) return err(e);
       var r = { cid: D.newRouteId(window.crypto), email: me().email, preview: h.preview, startedAt: new Date().toISOString(), start: D.startPayload(d.start, allowTest, h.preview, testNow()), startSync: 'pending', finish: null };
+      if (window.WTPrefill) { var pf = window.WTPrefill.record(d.start, r.start); if (pf) r.start.prefill = pf; }   // v32: what Hub filled vs what is sent (log only)
+      if (C && !r.preview) { try { r.startCard = C.startCard(r, me().full_name || me().name || ''); } catch (x) {} }
       db().routes.push(r); d.start = { totes: [{}, {}, {}], vehicle: d.start.vehicle, vehicleOther: d.start.vehicleOther }; d.finish = {}; d.endOpen = false; A.save();
       A.flash('Route started at ' + A.shortTime(r.startedAt) + (r.start.is_test ? ' (TEST)' : '') + '.'); paint(h.el, h.preview, true); return sync();
     }
     if (a === 'finish') {
       var o = mine().filter(function (x) { return isOpen(x) && !!x.preview === h.preview && x.startSync !== 'error'; })[0]; if (!o) return;
       var e2 = D.validateFinish(d.finish, o.start); if (e2.length) return err(e2);
-      o.finish = D.finishPayload(d.finish); o.finishedAt = new Date().toISOString(); o.finishSync = 'pending'; o.err = ''; d.finish = {}; d.endOpen = false; A.save();
+      if (C) { var rc0 = C.reconcile(d.finish, o.start); if (!rc0.ok) return err([rc0.text]); }
+      o.finish = D.finishPayload(d.finish); if (C) { o.finish.undeliverable_packages = D.whole(d.finish.undeliverable_packages); o.finish.reconcile_note = String(d.finish.reconcile_note || '').trim().slice(0, 800); }
+      o.finishedAt = new Date().toISOString(); o.finishSync = 'pending'; o.err = ''; d.finish = {}; d.endOpen = false;
+      if (C && !o.preview) { try { o.finishCard = C.finishCard(o, me().full_name || me().name || ''); } catch (x) {} }
+      A.save();
       var m = D.miles(o.start.start_odometer, o.finish.end_odometer); A.flash('Route finished — ' + m + ' miles.'); paint(h.el, h.preview, true); return sync();
     }
     var rr = mine().filter(function (x) { return x.cid === b.dataset.cid; })[0]; if (!rr) return;
@@ -140,11 +167,11 @@
     mine().forEach(function (r) {
       jobs.push(function () {
         if (r.startSync === 'synced' || r.startSync === 'error') return true;
-        return call(Object.assign({ action: 'route_start', client_route_id: r.cid, started_at_utc: r.startedAt }, r.start)).then(function (j) { return handle(r, j, 'start'); });
+        return call(Object.assign({ action: C && !r.preview ? 'route_card_start' : 'route_start', client_route_id: r.cid, started_at_utc: r.startedAt, card_png: r.startCard || undefined }, r.start)).then(function (j) { return handle(r, j, 'start'); });
       });
       jobs.push(function () {
         if (!r.finish || r.startSync !== 'synced' || r.finishSync === 'synced' || r.finishSync === 'error') return true;
-        return call(Object.assign({ action: 'route_finish', route_id: r.route_id, client_route_id: r.cid, finished_at_utc: r.finishedAt }, r.finish)).then(function (j) { return handle(r, j, 'finish'); });
+        return call(Object.assign({ action: C && !r.preview ? 'route_card_finish' : 'route_finish', route_id: r.route_id, client_route_id: r.cid, finished_at_utc: r.finishedAt, card_png: r.finishCard || undefined }, r.finish)).then(function (j) { return handle(r, j, 'finish'); });
       });
     });
     var chain = Promise.resolve(true);
@@ -156,6 +183,7 @@
     if (!canSend() || Date.now() - lastToday < 30000) return; lastToday = Date.now();
     call({ action: 'route_today' }).then(function (j) {
       if (!j.ok) return; allowTest = j.allow_test !== false;
+      if (window.WTPrefill) window.WTPrefill.take(j);   // v32: today's Hub list (only when the server sends it)
       (j.routes || []).forEach(function (sv) {
         var r = mine().filter(function (x) { return x.cid === sv.client_route_id; })[0];
         if (!r) { r = { cid: sv.client_route_id, email: me().email, preview: me().role === 'admin', startedAt: sv.started_at_utc, startSync: 'synced', route_id: sv.route_id,

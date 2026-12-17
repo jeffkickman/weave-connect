@@ -1,3 +1,5 @@
+/*! © 2026 Jeffery Watson / Watson Agency LLC. All rights reserved. Proprietary and confidential. */
+/* weave-fp: build=v15.7-v34 owner=Jeffery Watson / Watson Agency LLC */
 /* Weave Time — admin Employees tab: add accounts, reset passwords, deactivate/remove, and multi-role editing (v5).
    One person can hold several roles (e.g. driver + contractor). driver = route screens; admin = admin view only (no clock);
    any other role (employee, contractor, office, …) = normal clock. Against an older server (no role catalog) roles are single-choice. */
@@ -29,7 +31,7 @@
       return '<details class="ad-card ad-f"><summary><b>Add an employee</b></summary><form id="nuForm"><label for="nuName">Full name</label><input id="nuName" required maxlength="120">' +
         '<label for="nuEmail">Email (their sign-in)</label><input id="nuEmail" type="email" required autocomplete="off"><label for="nuId">Employee ID (optional)</label><input id="nuId" maxlength="60">' +
         '<label for="nuPass">Temporary password (they must change it at first sign-in)</label><input id="nuPass" type="password" value="WeaveMeIn" required autocomplete="new-password">' +
-        '<label>Roles' + (multi() ? ' (pick one or more)' : '') + '</label>' + boxes('nuRoles', ['employee'], false) +
+        '<label>Roles' + (multi() ? ' (pick one or more)' : '') + '</label>' + boxes('nuRoles', ['member'], false) +
         '<label>Pay type</label>' + wselect('', 'employee', 'nuWtype') +
         '<div class="row"><button class="go" type="submit">Create account</button></div></form></details>' +
         (multi() ? '<details class="ad-card ad-f"><summary><b>Role list</b> <span class="muted">' + esc(cat().join(', ')) + '</span></summary><p class="muted">Add a new role here, then tick it on people. ' +
@@ -78,7 +80,7 @@
     if (f.id === 'nuForm') {
       ev.preventDefault(); var rs = picked(f, 'nuRoles'); if (!rs.length) return A.flash('Pick at least one role.', true);
       var b = setRoles($('nuEmail').value.trim().toLowerCase(), rs); b.full_name = $('nuName').value.trim(); b.employee_id = $('nuId').value.trim(); b.initial_password = $('nuPass').value; b.worker_type = (f.elements.nuWtype && f.elements.nuWtype.value) || 'employee';
-      return W.call('admin_create_user', b).then(function (j) { reload('Account created for ' + j.email + '. They sign in with the temporary password and must change it.'); }, W.fail);
+      return W.call('admin_create_user', b).then(function (j) { var miss = rs.filter(function (r) { return (j.roles || []).indexOf(r) === -1; }); reload('Account created for ' + j.email + ' as member. They sign in with the temporary password and must change it.' + (miss.length ? ' Not given yet: ' + miss.join(', ') + '. Tick them under Edit roles.' : '')); }, W.fail);
     }
     if (f.dataset.roleform) {
       ev.preventDefault(); var email = f.dataset.roleform, r = picked(f, 'r');
