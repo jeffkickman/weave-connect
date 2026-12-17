@@ -1,3 +1,5 @@
+/*! © 2026 Jeffery Watson / Watson Agency LLC. All rights reserved. Proprietary and confidential. */
+/* weave-fp: build=v15.7-v34 owner=Jeffery Watson / Watson Agency LLC */
 /* Weave Time v25 — missed-punch corrections and Approvals (Jeff, Marcia, Beverly).
    Over-hours stay pending until a manager confirms they were actually worked. Pending never silently drops. */
 (function () {
@@ -192,7 +194,7 @@
     if (W.tabs.some(function (t) { return t[0] === 'fixes'; })) return;
     W.tabs.push(['fixes', 'Hour fixes']);
     W.views.fixes = function () {
-      if (!has()) return '<p class="muted">The Weave Time server needs the latest update (redeploy the Apps Script) before hour corrections appear here.</p>';
+      if (!has()) return '<p class="muted">The Weave server needs the latest update (redeploy the Apps Script) before hour corrections appear here.</p>';
       if (!canApprove()) return '<p class="muted">Hour-fix approval is limited to Jeff, Marcia, and Beverly.</p>';
       refreshList();
       return '<h2>Hour fixes, overtime, and over-hours review</h2>' + approvalsHtml();

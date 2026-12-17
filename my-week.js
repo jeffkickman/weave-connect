@@ -1,3 +1,5 @@
+/*! © 2026 Jeffery Watson / Watson Agency LLC. All rights reserved. Proprietary and confidential. */
+/* weave-fp: build=v15.7-v34 owner=Jeffery Watson / Watson Agency LLC */
 /* Weave Time — clock helpers + "My week".
    Clock tab: elapsed time, last-shift receipt, saved/on-phone status, "I forgot to clock out" for shifts open 14 h+, a check before
    clock-out when a route has no finish card, and an Add-to-Home-Screen tip. My week tab: hours by day, shifts, own route packages and a
@@ -101,7 +103,7 @@
     var standalone = window.navigator.standalone === true || (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
     var mobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent || ''), ios = /iPhone|iPad|iPod/i.test(navigator.userAgent || '');
     if (standalone || !mobile || localStorage.getItem('weavetime.installTip') === 'done') { el.hidden = true; return; }
-    el.innerHTML = '<b>Tip:</b> put Weave Time on your Home Screen so it’s one tap away and stays signed in. ' +
+    el.innerHTML = '<b>Tip:</b> put Weave on your Home Screen so it’s one tap away and stays signed in. ' +
       (ios ? 'In Safari tap Share (the square with the arrow), then “Add to Home Screen”.' : 'Tap the ⋮ menu, then “Add to Home screen” or “Install app”.') +
       ' <button class="ghost sm" type="button" id="ihDone">Got it</button>';
     el.hidden = false;
