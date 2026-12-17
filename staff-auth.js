@@ -1,3 +1,5 @@
+/*! © 2026 Jeffery Watson / Watson Agency LLC. All rights reserved. Proprietary and confidential. */
+/* weave-fp: build=v15.7-v34 owner=Jeffery Watson / Watson Agency LLC */
 /* Weave Time — invite-only sign in, password changes, session refresh, and "Punch as guest".
    Accounts are created by Jeff (weave-admin.py) or by self sign-up from the Google Chat allowlist (signup.js, v13 server). */
 (function () {
@@ -6,7 +8,7 @@
   var lastGuest = null;
   function err(id, msg) { var el = $(id); el.textContent = msg || ''; el.hidden = !msg; }
   function busyBtn(btn, on, label) { btn.disabled = on; if (label) btn.textContent = label; }
-  function netMsg(e) { return A.endpointReady() ? 'Could not reach the Weave Time server. Check your connection and try again.' : (e && e.message) || 'Server not connected yet.'; }
+  function netMsg(e) { return A.endpointReady() ? 'Could not reach the Weave server. Check your connection and try again.' : (e && e.message) || 'Server not connected yet.'; }
 
   function setSession(j, keepAuth) {
     var db = A.db();
@@ -48,7 +50,7 @@
   $('loginForm').onsubmit = function (ev) {
     ev.preventDefault(); err('loginErr', '');
     var email = $('lEmail').value.trim().toLowerCase(), pw = $('lPass').value, btn = $('loginBtn');
-    if (!email || !pw) return err('loginErr', 'Enter your email and password.');
+    if (!email || !pw) return err('loginErr', 'Enter your email or name, and your password.');
     busyBtn(btn, true, 'Signing in…');
     A.api({ action: 'login', appKey: S.PUNCH_APP_KEY, email: email, password: pw }).then(function (j) {
       busyBtn(btn, false, 'Sign in');

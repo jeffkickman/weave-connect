@@ -1,3 +1,5 @@
+/*! © 2026 Jeffery Watson / Watson Agency LLC. All rights reserved. Proprietary and confidential. */
+/* weave-fp: build=v15.7-v34 owner=Jeffery Watson / Watson Agency LLC */
 /* Weave Time — "New here?" self sign-up (v13+ server; v22: friendlier errors, help line on every step, one password box). Only emails on the Google Chat sign-up list can join.
    Steps: email -> 6-digit code (emailed to that address) -> name, cell, what you do, your own password -> signed in.
    A setup link from the phone assistant (?setup=…&e=…) skips straight to the last step. Hidden until the server supports it. */
@@ -21,7 +23,7 @@
     '<button class="go" id="suMake" type="submit">Create my account</button></form>' +
     '<div id="su4" hidden><p class="status s-on">You\'re all set.</p>' +
     '<p>Want the AI phone assistant too? Call <a href="tel:+13348923848">' + PHONE + '</a> and tell it who you are.</p>' +
-    '<button class="go" id="suDone" type="button">Start using Weave Time</button></div>' +
+    '<button class="go" id="suDone" type="button">Start using Weave</button></div>' +
     '<p class="err" id="suErr" hidden></p><p class="muted" id="suHelp">Stuck? Reply in our Google Chat, or call <a href="tel:+13348923848">' + PHONE + '</a>, and we\'ll help you finish.</p>' +
     '<button class="ghost sm" id="suClose" type="button">Back to Sign in</button></div>';
   document.body.appendChild(box);
@@ -35,7 +37,7 @@
   function step(n) { [1, 2, 3, 4].forEach(function (i) { $('su' + i).hidden = i !== n; }); $('suClose').hidden = n === 4; err(''); }
   function busy(btn, on, label) { btn.disabled = on; btn.textContent = label; }
   function call(body) { body.appKey = S.PUNCH_APP_KEY; return A.api(body); }
-  function net() { err('Could not reach the Weave Time server. Check your connection and try again.'); }
+  function net() { err('Could not reach the Weave server. Check your connection and try again.'); }
   function open(n) { box.hidden = false; step(n || 1); }
   function close() { box.hidden = true; st = { email: '', token: '', role: '' }; $('suCode').value = $('suPw').value = ''; }
   function toSignIn(email, msg) { close(); $('lEmail').value = email; A.setScreen('login'); A.flash(msg || 'You already have an account. Sign in below.'); $('lPass').focus(); }
