@@ -1,7 +1,7 @@
 {
-  "name": "Weave Time",
-  "short_name": "Weave Time",
-  "description": "Weave Time staff clock: clock in/out, lunch and breaks, weekly hours.",
+  "name": "Weave",
+  "short_name": "Weave",
+  "description": "Jeffery Watson",
   "id": "./staff.html",
   "start_url": "./staff.html",
   "scope": "./",

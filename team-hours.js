@@ -1,3 +1,5 @@
+/*! © 2026 Jeffery Watson / Watson Agency LLC. All rights reserved. Proprietary and confidential. */
+/* weave-fp: build=v15.7-v34 owner=Jeffery Watson / Watson Agency LLC */
 /* Weave Time — Team hours (v11; v20 adds Confirmed / unpaid break / Hub / flags when the server sends them). Read-only weekly hours + packages for manager and admin. TEST shifts excluded. */
 (function () {
   'use strict';
@@ -32,11 +34,11 @@
       if (!j.ok && j.authError) { A.authLost(); return; }
       if (!j.ok) {
         st.err = j.error === 'forbidden' ? 'Team hours are for managers.' :
-          /Unknown action/i.test(j.error || '') ? 'The Weave Time server needs the latest update.' : (j.error || 'Could not load team hours.');
+          /Unknown action/i.test(j.error || '') ? 'The Weave server needs the latest update.' : (j.error || 'Could not load team hours.');
         draw(); return;
       }
       st.week = j; st.weekStart = j.week_start_sun; draw();
-    }, function () { st.loading = false; st.err = 'Could not reach the Weave Time server.'; draw(); });
+    }, function () { st.loading = false; st.err = 'Could not reach the Weave server.'; draw(); });
   }
   function csvText(r) {
     if (window.WTA && WTA.weekCsv) {

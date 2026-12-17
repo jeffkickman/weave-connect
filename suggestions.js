@@ -1,3 +1,5 @@
+/*! © 2026 Jeffery Watson / Watson Agency LLC. All rights reserved. Proprietary and confidential. */
+/* weave-fp: build=v15.7-v34 owner=Jeffery Watson / Watson Agency LLC */
 /* Weave Time v7 — "Suggest an idea", for every signed-in role. Optional screenshot (compressed on the phone, private Drive).
    Text stays on the phone until the server says ok; retrying uses the same client_id so it never makes duplicate suggestions.
    Own past suggestions + status below the form. The admin's internal note is not sent to staff. */
@@ -25,7 +27,7 @@
   function draw() {
     if (!open) return; var f = draft(); modal.hidden = false;
     modal.innerHTML = '<div class="card" style="max-height:90vh;overflow:auto;width:min(100%,520px)"><div class="row" style="justify-content:space-between"><h2 style="margin:0">Suggest an idea</h2><button class="ghost sm" type="button" data-idea="close" style="width:auto">Close</button></div>' +
-      '<p class="muted">What could make Weave Time better? Jeff reads these. Please don’t include passwords, customer info or pay details.</p>' +
+      '<p class="muted">What could make Weave better? Jeff reads these. Please don’t include passwords, customer info or pay details.</p>' +
       (unsupported ? '<p class="banner">Server update needed before ideas can be sent. Your draft stays on this phone.</p>' : '') +
       '<label>Category</label><select data-if="category"><option value="">Choose…</option>' + CATS.map(function (c) { return '<option' + (f.category === c ? ' selected' : '') + '>' + esc(c) + '</option>'; }).join('') + '</select>' +
       '<label>Your idea (required)</label><textarea data-if="text" rows="4" maxlength="1000" placeholder="e.g. A bigger Clock Out button…">' + esc(f.text) + '</textarea>' +

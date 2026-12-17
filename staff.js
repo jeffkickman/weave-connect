@@ -1,3 +1,5 @@
+/*! © 2026 Jeffery Watson / Watson Agency LLC. All rights reserved. Proprietary and confidential. */
+/* weave-fp: build=v15.7-v34 owner=Jeffery Watson / Watson Agency LLC */
 /* Weave Time — app shell: local store, API, punch capture (GPS + onsite check + note gate), sync queues, clock views.
    Location is stored and sent to the private sheet but NEVER shown: employees see only Onsite / Offsite / Location unavailable. */
 (function () {
@@ -16,7 +18,7 @@
   function save() { localStorage.setItem(KEY, JSON.stringify(db)); }
   function endpointReady() { return /^https:\/\//.test(S.PUNCH_ENDPOINT_URL || ''); }
   function api(body) {
-    if (!endpointReady()) return Promise.reject(new Error('Weave Time server is not connected yet.'));
+    if (!endpointReady()) return Promise.reject(new Error('Weave server is not connected yet.'));
     var ctl = window.AbortController ? new AbortController() : null, t = setTimeout(function () { if (ctl) ctl.abort(); }, API_TIMEOUT_MS);
     var opts = { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body) };
     if (ctl) opts.signal = ctl.signal;
@@ -176,7 +178,7 @@
       'm (paid)' + (s.totals.shiftOpen ? ' · <b>shift open</b>' : '') + '</p>' + days + '</details>';
   }
   function currentScreen() {
-    if (db.session && !db.session.authNeeded) return db.session.mustChangePassword ? 'force' : (db.session.employee && db.session.employee.role === 'admin' && window.WTAdmin && !db.adminTestClock ? 'admin' : 'app');   // v6: admin Test clock = app screen, TEST punches only
+    if (db.session && !db.session.authNeeded) return db.session.mustChangePassword ? 'force' : (db.session.employee && (db.session.employee.role === 'admin' || window.WT_MGR_CONSOLE) && window.WTAdmin && !db.adminTestClock && !window.WT_OWNER_VIEW && !window.WT_OWNER_TOOL ? 'admin' : 'app');   // v6: admin Test clock = app screen, TEST punches only
     return screen === 'guest' || screen === 'guestDone' ? screen : 'login';
   }
   function render() {
@@ -210,7 +212,7 @@
   }
   document.addEventListener('click', function (ev) {
     var t = ev.target.closest('[data-tab]'); if (t) { view = t.dataset.tab; render(); }
-    var a = ev.target.closest('[data-act]'); if (a && currentScreen() === 'app') employeePunch(a.dataset.act);
+    var a = ev.target.closest('[data-act]'); if (a && (currentScreen() === 'app' || (currentScreen() === 'admin' && document.body.classList.contains('wt-m-thread')))) employeePunch(a.dataset.act);   // v34: the Owner clocks from My Time in My Thread
     if (ev.target.id === 'testEnter') {
       var msg = 'Enter test mode? Punches, routes and undelivered packages will be marked TEST and will not count toward hours, payroll, Live, group posts or disputes.';
       if (WT.stateOf(realPs()) !== 'off') msg += ' You have a real shift open. Clock out first unless you want new punches marked TEST while that shift stays open.';
