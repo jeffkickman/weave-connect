@@ -22,7 +22,7 @@
     '<p>\u00a9 2026 Jeffery Watson \u00b7 Watson Agency LLC</p>' +
     '<p>Weave\u2122 and its Hats design are proprietary to Watson Agency LLC. All rights reserved.</p>' +
     '<ul><li>Weave\u2122</li><li>Weave Hats\u2122</li><li>Weave Time\u2122</li><li>Weave Connect\u2122</li><li>Weave Neighbors\u2122</li></ul>' +
-    '<p class="muted" style="font-size:.8rem">Build v15.7 \u00b7 phone v34</p>' +
+    '<p class="muted" style="font-size:.8rem">Build v15.8 \u00b7 phone v35</p>' +
     '<button type="button" class="navy aw-close" id="awClose">Close</button></div>';
   document.body.appendChild(dlg);
   function openAbout() { dlg.hidden = false; var m = document.getElementById('hatMenu'); if (m) m.hidden = true; document.querySelectorAll('details.menu[open]').forEach(function (d) { d.open = false; }); }

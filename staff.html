@@ -79,6 +79,7 @@
     details.menu summary::-webkit-details-marker { display:none; }
     details.menu > div { position:absolute; right:0; top:110%; z-index:6; background:#fff; border-radius:12px; padding:.4rem; box-shadow:0 6px 20px rgba(11,31,58,.18); display:flex; flex-direction:column; gap:.3rem; min-width:11rem; }
     details.menu > div button { width:100%; text-align:left; }
+    .linkbtn { background:none; border:0; width:auto; margin:0; padding:.2rem 0; font:inherit; font-size:.85rem; font-weight:600; color:var(--navy); text-decoration:underline; cursor:pointer; }
   </style>
 </head>
 <body>
@@ -101,8 +102,47 @@
         <button class="go" id="loginBtn" type="submit">Sign in</button>
       </form>
       <button class="ghost" id="toGuest" type="button">Punch as guest</button>
-      <p class="muted">Forgot your password? Ask Jeff to reset it.</p>
+      <p class="muted"><button class="linkbtn" id="cantSignIn" type="button">Can't sign in?</button></p>
+
       <p class="muted" id="loginWait" hidden></p>
+    </section>
+
+    <section class="card" id="resetReq" hidden>
+      <h2>Can't sign in?</h2>
+      <div id="rrForm">
+        <p class="muted">Enter your name or the email you sign in with. If we have an account for you, we'll email a reset link to the email already on file.</p>
+        <form id="resetReqForm" autocomplete="on">
+          <label for="rrId">Name or email</label>
+          <input id="rrId" type="text" autocomplete="username" autocapitalize="none" spellcheck="false">
+          <p class="err" id="rrErr" hidden></p>
+          <button class="go" id="rrSend" type="submit">Email me a reset link</button>
+        </form>
+      </div>
+      <div id="rrDone" hidden>
+        <p id="rrMsg" class="banner"></p>
+        <p class="muted">The link works for 30 minutes. Open it on this phone or any device to see your sign-in email and choose a new password.</p>
+      </div>
+      <button class="ghost sm" id="rrBack" type="button">Back to Sign in</button>
+    </section>
+
+    <section class="card" id="resetPw" hidden>
+      <h2>Reset your password</h2>
+      <div id="rpForm" hidden>
+        <p>Your sign-in email is:</p>
+        <p class="status" id="rpEmail" style="font-size:1.1rem;word-break:break-all"></p>
+        <form id="resetPwForm">
+          <input type="text" id="rpUser" autocomplete="username" hidden>
+          <label for="rpNew">New password (at least 8 characters)</label>
+          <input id="rpNew" type="password" autocomplete="new-password">
+          <label for="rpConfirm">Confirm new password</label>
+          <input id="rpConfirm" type="password" autocomplete="new-password">
+          <p class="err" id="rpErr" hidden></p>
+          <button class="go" id="rpSave" type="submit">Save new password</button>
+        </form>
+      </div>
+      <div id="rpBad" hidden><p class="err" id="rpBadMsg"></p><button class="go" id="rpAgain" type="button">Get a new reset link</button></div>
+      <div id="rpDone" hidden><p class="banner">Your password is saved. Sign in with your new password.</p><button class="go" id="rpSignIn" type="button">Go to Sign in</button></div>
+      <p class="muted" id="rpWait">Checking your link…</p>
     </section>
 
     <section class="card" id="force" hidden>
@@ -250,6 +290,7 @@
   <script src="modes.js"></script>
   <script src="staff-auth.js"></script>
   <script src="signup.js"></script>
+  <script src="reset.js"></script>
   <script src="staff-pw.js"></script>
   <script src="staff-ping.js"></script>
   <script src="driver-core.js"></script>
