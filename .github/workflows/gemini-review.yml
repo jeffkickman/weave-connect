@@ -1,0 +1,86 @@
+name: Gemini PR Review
+
+# Option A from the Gemini + Grok plan: Gemini reviews every pull request and posts
+# (or updates) one PR comment. Non-PHI only: the diff is redacted before it is sent.
+# Requires repository secret GEMINI_API_KEY (Settings > Secrets and variables > Actions).
+# Optional repository variable GEMINI_MODEL (defaults to gemini-3.1-pro-preview).
+
+on:
+  pull_request:
+    types: [opened, synchronize]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: gemini-review-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  gemini-review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # Fork PRs do not receive secrets; skip them instead of failing.
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    steps:
+      - name: Check for GEMINI_API_KEY
+        id: key
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          if [ -z "$GEMINI_API_KEY" ]; then
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::GEMINI_API_KEY is not configured; skipping Gemini review."
+          else
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Checkout
+        if: steps.key.outputs.configured == 'true'
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        if: steps.key.outputs.configured == 'true'
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Google Gen AI SDK
+        if: steps.key.outputs.configured == 'true'
+        run: pip install --quiet "google-genai>=1.0"
+
+      - name: Fetch PR diff
+        if: steps.key.outputs.configured == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh pr diff "${{ github.event.pull_request.number }}" --repo "${{ github.repository }}" > pr.diff || true
+          wc -c pr.diff
+
+      - name: Ask Gemini for a structured review
+        if: steps.key.outputs.configured == 'true'
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_MODEL: ${{ vars.GEMINI_MODEL || 'gemini-3.1-pro-preview' }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
+        run: python .github/scripts/gemini_pr_review.py
+
+      - name: Post or update PR comment
+        if: steps.key.outputs.configured == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          REPO: ${{ github.repository }}
+        run: |
+          existing=$(gh api "repos/$REPO/issues/$PR_NUMBER/comments" --paginate \
+            --jq '.[] | select(.body | contains("<!-- gemini-review -->")) | .id' | head -n1)
+          if [ -n "$existing" ]; then
+            gh api -X PATCH "repos/$REPO/issues/comments/$existing" -F body=@gemini-comment.md > /dev/null
+            echo "Updated comment $existing"
+          else
+            gh pr comment "$PR_NUMBER" --repo "$REPO" --body-file gemini-comment.md
+          fi
