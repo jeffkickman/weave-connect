@@ -1,0 +1,82 @@
+name: Weave publish guardrail
+
+# Checks only. Does not change the live app and adds no runtime cost.
+# Fails the run if staff.html is a placeholder, too short, or missing HTML,
+# if any tracked .html file starts with PLACEHOLDER, or if a root .js file
+# has a syntax error.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  guardrail:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check staff.html and tracked HTML
+        run: |
+          set -euo pipefail
+          fail=0
+          if [ ! -f staff.html ]; then
+            echo "staff.html is missing"
+            exit 1
+          fi
+          lines=$(wc -l < staff.html | tr -d ' ')
+          if [ "$lines" -lt 100 ]; then
+            echo "staff.html has $lines lines; expected at least 100"
+            fail=1
+          fi
+          if ! grep -qi '<!doctype html>' staff.html; then
+            echo "staff.html is missing <!doctype html>"
+            fail=1
+          fi
+          if ! grep -qi '</html>' staff.html; then
+            echo "staff.html is missing </html>"
+            fail=1
+          fi
+          if grep -q 'PLACEHOLDER_WILL_REPLACE' staff.html; then
+            echo "staff.html contains PLACEHOLDER_WILL_REPLACE"
+            fail=1
+          fi
+          if grep -Eq '(^|[^A-Za-z0-9_])PLACEHOLDER([^A-Za-z0-9_]|$)' staff.html; then
+            echo "staff.html contains a standalone PLACEHOLDER token"
+            fail=1
+          fi
+          while IFS= read -r f; do
+            if [ ! -f "$f" ]; then
+              continue
+            fi
+            first=$(head -c 64 "$f" | tr -d '\r' | sed 's/^[[:space:]]*//')
+            case "$first" in
+              PLACEHOLDER*)
+                echo "$f starts with PLACEHOLDER"
+                fail=1
+                ;;
+            esac
+          done < <(git ls-files '*.html')
+          if [ "$fail" -ne 0 ]; then
+            exit 1
+          fi
+          echo "HTML checks passed (staff.html has $lines lines)"
+      - name: Check root JavaScript syntax
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          fail=0
+          for f in *.js; do
+            if ! node --check "$f"; then
+              echo "Syntax error in $f"
+              fail=1
+            fi
+          done
+          if [ "$fail" -ne 0 ]; then
+            exit 1
+          fi
+          echo "Root JavaScript syntax checks passed"
