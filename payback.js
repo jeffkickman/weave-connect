@@ -1,5 +1,5 @@
 /* © 2026 Jeffery Watson / Watson Agency LLC. All rights reserved. Proprietary and confidential. */
-/* weave-fp: build=v15.7-v34 owner=Jeffery Watson / Watson Agency LLC */
+/* weave-fp: build=v15.8.1-v35b owner=Jeffery Watson / Watson Agency LLC */
 /* Weave v34 (staged) — Manager / Owner "Pay-back requests" in Time & Pay (Jeff, Dec 16).
    Receipts where the person ticked "Pay me back (I paid with my own money)". Approve or deny; the approver is recorded. */
 (function () {
@@ -19,10 +19,20 @@
   }
   function paint() {
     if (!box) return;
-    var p = (data && data.pending) || [], dd = (data && data.decided) || [];
+    var allPending = (data && data.pending) || [], dd = (data && data.decided) || [];
+    var review = ((data && data.needs_review) || []).concat(allPending.filter(function (x) { return x.receipt_status === 'needs_review' || x.status === 'needs_review'; }));
+    var p = allPending.filter(function (x) { return x.receipt_status !== 'needs_review' && x.status !== 'needs_review'; });
     box.innerHTML = '<h3>Pay-back requests' + (p.length ? ' (' + p.length + ')' : '') + '</h3>' +
       (msg ? '<p class="muted">' + esc(msg) + '</p>' : '') +
       (p.length ? p.map(function (x) { return row(x, true); }).join('') : '<p class="muted">No pay-back requests waiting.</p>') +
+      (review.length ? '<section id="paybackNeedsReview" style="margin-top:.8rem;background:#fff4d6;border:2px solid #c58b00;border-radius:10px;padding:.6rem"><h3 style="margin-top:0">Receipts that need review (' + review.length + ')</h3>' +
+        '<p class="muted">Saved photos only. No pay-back until the receipt details are finished in Receipts.</p>' +
+        review.map(function (x) {
+          var photos = String(x.photo_urls || '').split('\n').filter(function (u) { return /^https:\/\//.test(u); });
+          return '<div class="ps-row" data-needs-review="' + esc(x.receipt_id) + '"><span class="tag" style="background:#ffe08a;color:#5a4510;font-weight:700">Needs review</span> <b>' + esc(x.name) + '</b> · ' +
+            (x.amount ? (isFinite(Number(x.amount)) ? money(x.amount) : esc(x.amount)) : 'Amount not entered') + ' · ' + esc(x.merchant || 'Merchant not entered') + (x.is_test === 'TRUE' ? ' · TEST' : '') +
+            '<br><span class="muted">' + esc(x.charge_date) + photos.map(function (u, i) { return ' · <a href="' + esc(u) + '" target="_blank" rel="noopener">Photo ' + (i + 1) + '</a>'; }).join('') + '</span></div>';
+        }).join('') + '</section>' : '') +
       (dd.length ? '<details><summary>Decided (' + dd.length + ')</summary>' + dd.map(function (x) { return row(x, false); }).join('') + '</details>' : '');
   }
   function load() { api({ action: 'payback_list' }).then(function (j) { data = j && j.ok ? j : { pending: [], decided: [] }; paint(); }).catch(function () {}); }
@@ -71,7 +81,8 @@
       (ppl.length ? ppl.map(function (p) {
         return '<details class="ps-row"><summary><b>' + esc(p.name) + '</b>' + (p.cardholder ? ' · cardholder' : '') + ' · ' + esc(p.receipt_count) + ' receipt' + (p.receipt_count === 1 ? '' : 's') +
           (p.last_receipt_date ? ' · last ' + esc(p.last_receipt_date) : '') + (p.charges_imported ? ' · missing ' + esc(p.missing_count) : '') + '</summary>' +
-          ((p.receipts || []).length ? p.receipts.map(function (x) { return '<div class="muted">' + esc(x.charge_date) + ' · $' + esc(x.amount) + ' · ' + esc(x.merchant) + (x.card_last4 ? ' · card ' + esc(x.card_last4) : '') + '</div>'; }).join('') : '<div class="muted">No company card receipts uploaded.</div>') + '</details>';
+          ((p.receipts || []).length ? p.receipts.map(function (x) { if (x.status === 'needs_review') return '<div data-needs-review="' + esc(x.receipt_id) + '" style="background:#fff4d6;border-left:4px solid #c58b00;padding:.3rem"><b>Needs review</b> · ' + esc(x.charge_date) + ' · ' + (x.amount ? '$' + esc(x.amount) : 'Amount not entered') + ' · ' + esc(x.merchant || 'Merchant not entered') + (x.card_last4 ? ' · card ' + esc(x.card_last4) : '') + '</div>';
+          return '<div class="muted">' + esc(x.charge_date) + ' · $' + esc(x.amount) + ' · ' + esc(x.merchant) + (x.card_last4 ? ' · card ' + esc(x.card_last4) : '') + '</div>'; }).join('') : '<div class="muted">No company card receipts uploaded.</div>') + '</details>';
       }).join('') : '<p class="muted">No company cardholders or company card receipts yet.</p>');
   }
   function drawCC() {

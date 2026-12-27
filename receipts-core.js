@@ -1,5 +1,5 @@
 /*! © 2026 Jeffery Watson / Watson Agency LLC. All rights reserved. Proprietary and confidential. */
-/* weave-fp: build=v15.7-v34 owner=Jeffery Watson / Watson Agency LLC */
+/* weave-fp: build=v15.8.1-v35b owner=Jeffery Watson / Watson Agency LLC */
 /* Weave Time — receipt helpers: jobs, payment, validation, payload, optional OCR parse. Everyone may log a receipt. */
 (function (root) {
   'use strict';
@@ -44,6 +44,16 @@
       card_last4: validLast4(f.card_last4) || '', purpose: String(f.purpose || '').trim(), job_property: f.job_property,
       note: String(f.note || '').trim(), is_test: !!isTest, client_id: f.cid
     };
+  }
+  // Safekeeping sends every field already entered; only the photo is required.
+  function reviewPayload(f, isTest) {
+    var body = payload(f, isTest);
+    body.stash_for_review = true;
+    body.charge_date = f.charge_date || '';
+    body.amount = money(f.amount) || String(f.amount == null ? '' : f.amount).trim();
+    var digits = String(f.card_last4 || '').replace(/\D/g, '');
+    body.card_last4 = digits.length > 5 ? digits.slice(-4) : digits;
+    return body;
   }
   // ===== OCR text -> receipt fields. Only CONFIDENT values are returned (never a guess); the person checks every one before submitting. =====
   var MONTHS = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, sept: 9, oct: 10, nov: 11, dec: 12 };
@@ -161,5 +171,5 @@
     var ms = Date.parse(iso); if (isNaN(ms)) return '';
     return new Date(ms).toLocaleString('en-US', { timeZone: 'America/Chicago', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) + ' CT';
   }
-  root.WTReceipts = { JOBS: JOBS, PAYS: PAYS, PAID: PAID, jobs: jobs, todayCt: todayCt, money: money, last4: last4, validLast4: validLast4, cardLabel: cardLabel, validate: validate, payload: payload, parseReceipt: parseReceipt, SCAN_FIELDS: SCAN_FIELDS, FIELD_LABELS: FIELD_LABELS, findSaved: findSaved, assess: assess, whenCt: whenCt };
+  root.WTReceipts = { JOBS: JOBS, PAYS: PAYS, PAID: PAID, jobs: jobs, todayCt: todayCt, money: money, last4: last4, validLast4: validLast4, cardLabel: cardLabel, validate: validate, payload: payload, reviewPayload: reviewPayload, parseReceipt: parseReceipt, SCAN_FIELDS: SCAN_FIELDS, FIELD_LABELS: FIELD_LABELS, findSaved: findSaved, assess: assess, whenCt: whenCt };
 })(typeof window !== 'undefined' ? window : global);

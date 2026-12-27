@@ -1,5 +1,5 @@
 /*! © 2026 Jeffery Watson / Watson Agency LLC. All rights reserved. Proprietary and confidential. */
-/* weave-fp: build=v15.7-v34 owner=Jeffery Watson / Watson Agency LLC */
+/* weave-fp: build=v15.8.1-v35b owner=Jeffery Watson / Watson Agency LLC */
 /* Weave Time — browser helpers for photos: shrink images, on-phone OCR (Tesseract.js, loaded from a CDN only the first time
    someone reads a photo), and an IndexedDB store so queued photos survive offline / app restarts without filling localStorage. */
 (function () {
@@ -62,7 +62,13 @@
       if (!window.indexedDB) return rej(new Error('no indexedDB'));
       var r = indexedDB.open('weave-time-photos', 1);
       r.onupgradeneeded = function () { r.result.createObjectStore('p'); };
-      r.onsuccess = function () { res(r.result); }; r.onerror = function () { dbP = null; rej(r.error); };
+      r.onsuccess = function () {
+        var d = r.result;
+        d.onversionchange = function () { d.close(); dbP = null; };
+        d.onclose = function () { dbP = null; };
+        res(d);
+      };
+      r.onerror = function () { dbP = null; rej(r.error); };
     });
     return dbP;
   }
@@ -72,6 +78,40 @@
     get: function (k) { return idb().then(function (d) { return new Promise(function (res, rej) { var q = d.transaction('p').objectStore('p').get(k); q.onsuccess = function () { res(q.result || null); }; q.onerror = function () { rej(q.error); }; }); }); },
     del: function (k) { return tx('readwrite', function (s) { return s.delete(k); }).catch(function () {}); }
   };
+  // Receipt drafts use the same private on-phone store, with their own key prefix. No database upgrade is needed.
+  function receiptTx(mode, fn) {
+    return new Promise(function (res, rej) {
+      var done = false;
+      var timer = setTimeout(function () { finish(new Error('Phone photo storage timed out.')); }, 4000);
+      function finish(e, v) { if (done) return; done = true; clearTimeout(timer); if (e) rej(e); else res(v); }
+      try {
+        idb().then(function (d) {
+          try {
+            var t = d.transaction('p', mode), q = fn(t.objectStore('p'));
+            t.oncomplete = function () { finish(null, q && q.result); };
+            t.onerror = function () { finish(t.error || new Error('Phone photo storage failed.')); };
+            t.onabort = function () { finish(t.error || new Error('Phone photo storage failed.')); };
+          } catch (e) { dbP = null; finish(e); }
+        }, function (e) { dbP = null; finish(e || new Error('Phone photo storage unavailable.')); });
+      } catch (e) { finish(e); }
+    });
+  }
+  var receiptStore = {
+    put: function (k, v) { return receiptTx('readwrite', function (s) { return s.put(v, k); }); },
+    get: function (k) { return receiptTx('readonly', function (s) { return s.get(k); }); },
+    del: function (k) { return receiptTx('readwrite', function (s) { return s.delete(k); }); },
+    keys: function (prefix) {
+      return receiptTx('readonly', function (s) { return s.getAllKeys(IDBKeyRange.bound(prefix, prefix + '\uffff')); });
+    }
+  };
+  function restoreImage(blob) {
+    return toImage(blob).then(function (x) {
+      try {
+        var canvas = canvasOf(x.img, 2000), thumb = canvasOf(x.img, 240).toDataURL('image/jpeg', 0.6);
+        return { canvas: canvas, thumb: thumb };
+      } finally { URL.revokeObjectURL(x.url); }
+    });
+  }
   function newId(p) { var a = new Uint8Array(8); (window.crypto || {}).getRandomValues ? window.crypto.getRandomValues(a) : a.forEach(function (_, i) { a[i] = Math.random() * 256; }); return p + Date.now().toString(36) + Array.prototype.map.call(a, function (x) { return ('0' + x.toString(16)).slice(-2); }).join(''); }
-  window.WTMedia = { prepare: prepare, ocr: ocr, b64: b64, store: store, loadTesseract: loadTesseract, newId: newId };
+  window.WTMedia = { receiptStore: receiptStore, restoreImage: restoreImage, prepare: prepare, ocr: ocr, b64: b64, store: store, loadTesseract: loadTesseract, newId: newId };
 })();
