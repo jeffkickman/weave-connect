@@ -85,7 +85,7 @@
       if (j.code === 'has_account') return toSignIn(st.email, j.error);
       if (!j.ok) return err(j.error || 'Could not create the account.');
       var db = A.db();
-      db.session = { token: j.sessionToken, expiresAt: j.expiresAt, mustChangePassword: false, employee: j.employee, authNeeded: false };
+      db.session = { token: j.sessionToken, expiresAt: j.expiresAt, mustChangePassword: false, employee: j.employee, authNeeded: false, pending_agreements: Array.isArray(j.pending_agreements) ? j.pending_agreements : [], signed_agreements: Array.isArray(j.signed_agreements) ? j.signed_agreements : [] };
       db.lastEmail = j.employee.email; db.testMode = { email: j.employee.email, on: false }; A.save();
       $('suPw').value = ''; step(4); A.render();
     }, function () { busy(btn, false, 'Create my account'); net(); });

@@ -12,7 +12,7 @@
 
   function setSession(j, keepAuth) {
     var db = A.db();
-    db.session = { token: j.sessionToken, expiresAt: j.expiresAt, mustChangePassword: !!j.mustChangePassword, employee: j.employee, authNeeded: false };
+    db.session = { token: j.sessionToken, expiresAt: j.expiresAt, mustChangePassword: !!j.mustChangePassword, employee: j.employee, authNeeded: false, pending_agreements: Array.isArray(j.pending_agreements) ? j.pending_agreements : [], signed_agreements: Array.isArray(j.signed_agreements) ? j.signed_agreements : [] };
     db.lastEmail = j.employee.email;
     if (j.employee && j.employee.role !== 'admin') db.testMode = { email: j.employee.email, on: false };
     A.save();
@@ -40,7 +40,7 @@
     var db = A.db(); if (!db.session || db.session.authNeeded || !A.endpointReady()) return Promise.resolve();
     return A.api({ action: 'session_check', appKey: S.PUNCH_APP_KEY, sessionToken: db.session.token }).then(function (j) {
       if (!j.ok) { db.lastEmail = A.me() ? A.me().email : db.lastEmail; db.session.authNeeded = true; A.save(); A.flash('Please sign in again. Unsent punches are safe on this phone.', true); return A.render(); }
-      db.session.employee = j.employee || db.session.employee; db.session.mustChangePassword = !!j.mustChangePassword;
+      db.session.employee = j.employee || db.session.employee; db.session.mustChangePassword = !!j.mustChangePassword; if (Array.isArray(j.pending_agreements)) db.session.pending_agreements = j.pending_agreements; if (Array.isArray(j.signed_agreements)) db.session.signed_agreements = j.signed_agreements;
       if (!j.mustChangePassword) db.punches = WT.mergeServerPunches(db.punches, j.punches || [], db.session.employee.email);
       A.save(); A.render(); A.syncAll();
     }, function () { /* offline: keep local copy */ });
@@ -101,7 +101,7 @@
     db.punches = db.punches.filter(function (p) { return p.ownerEmail !== email || p.syncStatus !== 'synced'; });
     db.lastEmail = email || db.lastEmail; db.session = null; A.save(); A.setScreen('login');
   }
-  $('signOut').onclick = signOut;
+  $('signOut').onclick = signOut; A.signOut = signOut;
 
   // ===== guest punch =====
   function guestFields() { return { name: $('gName').value.trim(), note: $('gNote').value.trim() }; }
