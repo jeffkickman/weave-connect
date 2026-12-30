@@ -50,6 +50,46 @@
     var acc = d + r + (typeof m === 'number' && !isNaN(m) ? m : 0);
     return { accounted: acc, started: s, diff: acc - s, ok: acc === s, text: d + ' delivered + ' + r + ' returned + ' + (m || 0) + ' missing = ' + acc + ' of ' + s + ' started' + (acc === s ? ' — OK' : ' — difference ' + (acc - s)) };
   }
+  // ---- Loose Thread close (Jeff, Dec 29, 2026 6:02 PM CT): close a route even when the counts don't add up; Marcia checks later. ----
+  // cards = true when route-cards.js reconcile (delivered + returned + undeliverable, or a note) decides the normal Finish button.
+  function countsOff(g, start, cards) {
+    var loaded = +start.start_packages, d = whole(g.delivered_packages), r = whole(g.returned_packages), m = whole(g.missing_packages), u = whole(g.undeliverable_packages);
+    var num = function (x) { return typeof x === 'number' && !isNaN(x) ? x : 0; };
+    if (cards) {
+      if (d === '' || r === '' || u === '' || isNaN(d) || isNaN(r) || isNaN(u)) return true;   // blank counts: allowed with a Loose Thread (saved as 0)
+      if (d + r + u === loaded) return false;
+      return String(g.reconcile_note || '').trim().length < 3;   // a note that explains the gap lets the normal Finish through
+    }
+    if (d === '' || r === '' || isNaN(d) || isNaN(r)) return true;
+    return d + r + num(m) !== loaded;
+  }
+  function looseDiff(g, start, cards) {
+    var num = function (x) { return typeof x === 'number' && !isNaN(x) ? x : 0; };
+    var acc = num(whole(g.delivered_packages)) + num(whole(g.returned_packages)) + (cards ? num(whole(g.undeliverable_packages)) : num(whole(g.missing_packages)));
+    return acc - (+start.start_packages);
+  }
+  // Still required: ending mileage present and not lower than starting; any count that is typed must be a whole number.
+  function looseErrors(g, start) {
+    var e = [], eo = odo(g.end_odometer);
+    if (isNaN(eo)) e.push('Enter the ending mileage (odometer).'); else if (eo < +start.start_odometer) e.push('Ending mileage is lower than starting mileage (' + start.start_odometer + ').');
+    if (['delivered_packages', 'returned_packages', 'undeliverable_packages', 'missing_packages', 'damaged_packages', 'successful_stops', 'unsuccessful_stops'].some(function (k) { return isNaN(whole(g[k])); })) e.push('Counts must be whole numbers.');
+    return e;
+  }
+  function looseBlanks(g, cards) {
+    var ks = ['delivered_packages', 'returned_packages'].concat(cards ? ['undeliverable_packages'] : []);
+    return ks.filter(function (k) { return whole(g[k]) === ''; });
+  }
+  function loosePayload(g, start, cards, reason) {
+    var p = finishPayload(g), z = function (v) { return v === '' ? 0 : v; };
+    p.delivered_packages = z(p.delivered_packages); p.returned_packages = z(p.returned_packages);
+    if (cards) { p.undeliverable_packages = z(whole(g.undeliverable_packages)); p.reconcile_note = String(g.reconcile_note || '').trim().slice(0, 800); }
+    p.loose_thread = true; p.loose_thread_reason = String(reason || '').trim().slice(0, 500); p.loose_thread_diff = looseDiff(g, start, cards);
+    p.loose_thread_blanks_as_zero = looseBlanks(g, cards).join(',');
+    return p;
+  }
+  // TEST routes: an open TEST route started on an earlier CT day is stale.
+  function staleTest(r, todayKey) { return !!(r && r.start && r.start.is_test && (!r.finish || r.finishSync === 'error') && r.startedAt && todayKey && ctDay(r.startedAt) < todayKey); }
+  function ctDay(iso) { try { var p = {}; new Intl.DateTimeFormat('en-US', { timeZone: 'America/Chicago', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date(iso)).forEach(function (x) { p[x.type] = x.value; }); return p.year + '-' + p.month + '-' + p.day; } catch (e) { return ''; } }
   function startPayload(f, allowTest, preview, forceTest) {
     return { route_name: pick(f.route, f.routeOther), vehicle: pick(f.vehicle, f.vehicleOther), start_odometer: String(odo(f.start_odometer)), start_packages: whole(f.start_packages),
       totes: totes(f.totes), oversize_count: '', overflow_count: whole(f.overflow_count), start_stops: whole(f.start_stops),
@@ -77,6 +117,6 @@
     return [cols].concat(list.map(function (r) { return cols.map(function (c) { return r[c]; }); })).map(function (row) { return row.map(q).join(','); }).join('\n') + '\n';
   }
   var api = { ROUTES: ROUTES, VEHICLES: VEHICLES, whole: whole, odo: odo, totes: totes, validateStart: validateStart, startWarnings: startWarnings, validateFinish: validateFinish,
-    miles: miles, finishCheck: finishCheck, startPayload: startPayload, finishPayload: finishPayload, startReviewHtml: startReviewHtml, newRouteId: newRouteId, postLabel: postLabel, routesCsv: routesCsv };
+    miles: miles, finishCheck: finishCheck, countsOff: countsOff, looseDiff: looseDiff, looseErrors: looseErrors, looseBlanks: looseBlanks, loosePayload: loosePayload, staleTest: staleTest, ctDay: ctDay, startPayload: startPayload, finishPayload: finishPayload, startReviewHtml: startReviewHtml, newRouteId: newRouteId, postLabel: postLabel, routesCsv: routesCsv };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.WTD = api;
 })(typeof window !== 'undefined' ? window : this);

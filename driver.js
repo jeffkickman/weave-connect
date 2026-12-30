@@ -56,7 +56,7 @@
     return (C ? C.clockHtml() : '') + '<h2>Route in progress — ' + esc(s.route_name) + (s.is_test ? ' <span class="tag off">TEST</span>' : '') + '</h2>' +
       '<p class="muted">Started ' + esc(A.shortTime(r.startedAt)) + ' · ' + esc(s.vehicle) + ' ' + syncText(r.startSync, r.err) + '</p>' +
       startReview(s, r.startedAt) + cardImg(r.startCard, 'Route Start card') +
-      '<button class="go big" type="button" data-drv="toend">' + (s.is_test ? 'End of TEST route' : 'Finish route: delivered / returned / undeliverable') + '</button>';
+      '<button class="go big" type="button" data-drv="toend">' + (s.is_test ? 'End of TEST route' : 'Finish route: delivered / returned / undeliverable') + '</button>' + (s.is_test ? cancelTestHtml() : '');
   }
   function finishBlocked(g, s) { if (D.validateFinish(g, s).length) return true; if (C) { var rc = C.reconcile(g, s); if (!rc.ok) return true; } return false; }
   function endForm(r) {
@@ -73,7 +73,43 @@
       '<label>Notes (optional; required if anything is missing or damaged)</label><textarea data-f="end_note" rows="2" maxlength="800">' + esc(g.end_note || '') + '</textarea>' +
       '<p class="muted" data-live>' + (c ? 'Check: ' + esc(c.text) : '') + '</p><p class="err" data-err hidden></p>' +
       '<div class="row"><button class="ghost" type="button" data-drv="back">Back</button><button class="ghost" type="button" data-drv="clearend">Clear form</button></div>' +
-      '<button class="go big" type="button" data-drv="finish"' + (finishBlocked(g, s) ? ' disabled' : '') + '>' + (s.is_test ? 'Submit TEST Finish Route' : 'Finish Route') + '</button>';
+      '<button class="go big" type="button" data-drv="finish"' + (finishBlocked(g, s) ? ' disabled' : '') + '>' + (s.is_test ? 'Submit TEST Finish Route' : 'Finish Route') + '</button>' +
+      looseHtml(g, s) + (s.is_test ? cancelTestHtml() : '');
+  }
+  // ---- Loose Thread close + Cancel test route (staged Dec 29, 2026; Jeff 6:02 PM CT) ----
+  function looseHtml(g, s) {
+    var off = D.countsOff(g, s, !!C), d = draft();
+    var h = '<div data-loose-wrap' + (off ? '' : ' hidden') + ' style="margin-top:.6rem"><button class="ghost big" type="button" data-drv="loose" style="width:100%">Close with a Loose Thread</button>' +
+      '<p class="muted" style="margin:.25rem 0">Numbers don\'t add up? Save it now — Marcia will check it.</p></div>';
+    if (off && d.looseOpen) {
+      var blanks = D.looseBlanks(g, !!C);
+      h += '<div class="banner" data-loose-confirm role="dialog" aria-label="Close with a Loose Thread"><b>Close with a Loose Thread?</b>' +
+        '<p class="muted">Your numbers are saved exactly as entered' + (blanks.length ? '. Blank counts will be saved as 0' : '') + '. Marcia will check the delivery numbers later.</p>' +
+        '<label>What happened? (optional)</label><textarea data-f="loose_thread_reason" rows="2" maxlength="500">' + esc(d.looseReason || '') + '</textarea>' +
+        '<div class="row"><button class="go" type="button" data-drv="loosesave">Save &amp; close route</button><button class="ghost" type="button" data-drv="looseback">Go back</button></div></div>';
+    }
+    return h;
+  }
+  function cancelTestHtml() {
+    var d = draft();
+    var h = '<button class="ghost" type="button" data-drv="canceltest" style="margin-top:.6rem;width:100%">Cancel test route</button>';
+    if (d.cancelAsk) h += '<div class="banner" data-cancel-confirm role="dialog" aria-label="Cancel test route"><b>Cancel this TEST route?</b><p class="muted">It is removed from this phone. Real routes and hours are not touched.</p>' +
+      '<div class="row"><button class="navy" type="button" data-drv="canceltestyes">Yes, cancel test route</button><button class="ghost" type="button" data-drv="canceltestno">Go back</button></div></div>';
+    return h;
+  }
+  function isTestRoute(r) { return !!(r && (r.preview || (r.start && r.start.is_test))); }
+  function queueCancel(r, why) {
+    var d = db(); d.routeCancels = d.routeCancels || [];
+    if (r.startSync !== 'pending' || r.route_id) d.routeCancels.push({ cid: r.cid, route_id: r.route_id && r.route_id !== 'practice' ? r.route_id : '', email: r.email, why: why, sync: 'pending' });
+    d.routes.splice(d.routes.indexOf(r), 1);
+    d.routeCanceled = d.routeCanceled || {}; d.routeCanceled[r.cid] = Date.now();   // route_today must not bring it back before the server hears
+    var dr = d.routeDrafts && d.routeDrafts[r.email]; if (dr) { dr.finish = {}; dr.endOpen = false; dr.looseOpen = false; dr.cancelAsk = false; dr.looseReason = ''; }
+  }
+  function clearStaleTests() {   // on app load / paint: TEST routes left open from an earlier CT day are cleared
+    var d = db(), today = WT.dateKey(Date.now()), n = 0;
+    (d.routes || []).slice().forEach(function (r) { if (isTestRoute(r) && D.staleTest(r, today)) { queueCancel(r, 'stale'); n++; } });
+    if (n) { A.save(); A.flash('A TEST route left open from an earlier day was cleared.'); setTimeout(function () { sync(); }, 0); }
+    return n;
   }
   function doneList(preview) {
     var rs = mine().filter(function (r) { return today(r) && (!isOpen(r) || r.startSync === 'error') && !!r.preview === !!preview; });
@@ -81,7 +117,7 @@
     return '<h2 style="margin-top:1rem">Today’s routes</h2><ul class="pl">' + rs.map(function (r) {
       var sv = r.server || {}, t = sv.end_post_text || sv.start_post_text || '';
       return '<li><b>' + esc(r.start.route_name) + '</b>' + (r.start.is_test ? ' <span class="tag off">TEST</span>' : '') + ' · ' + esc(A.shortTime(r.startedAt)) + (r.finishedAt ? '–' + esc(A.shortTime(r.finishedAt)) : '') +
-        (sv.miles ? ' · ' + esc(sv.miles) + ' mi' : '') + ' ' + syncText(r.finishSync || r.startSync, r.err) + (sv.end_post_status ? ' <span class="muted">' + esc(D.postLabel(sv.end_post_status)) + '</span>' : '') +
+        (sv.miles ? ' · ' + esc(sv.miles) + ' mi' : '') + (r.finish && r.finish.loose_thread ? ' <span class="tag na">Loose Thread — Marcia will check</span>' : '') + ' ' + syncText(r.finishSync || r.startSync, r.err) + (sv.end_post_status ? ' <span class="muted">' + esc(D.postLabel(sv.end_post_status)) + '</span>' : '') +
         (r.startSync === 'error' ? '<div class="row"><button class="ghost sm" type="button" data-drv="edit" data-cid="' + esc(r.cid) + '">Fix &amp; resend</button><button class="ghost sm" type="button" data-drv="discard" data-cid="' + esc(r.cid) + '">Discard</button></div>' : '') +
         cardImg(r.finishCard, 'Route Finished card') + (t ? '<details><summary class="muted">What gets posted</summary><pre style="white-space:pre-wrap;font-size:.8rem">' + esc(t) + '</pre></details>' : '') + '</li>'; }).join('') + '</ul>';
   }
@@ -90,13 +126,14 @@
     if (open) {
       var routeTest = !!open.start.is_test, modeTest = testNow() || !!preview;
       if (modeTest !== routeTest) return '<h2>Route in progress — ' + esc(open.start.route_name) + (routeTest ? ' <span class="tag off">TEST</span>' : '') + '</h2><p class="muted">' +
-        (routeTest ? 'You have a TEST route open. Enter test mode to continue it.' : 'You have a real route open. Exit test mode to continue it.') + '</p>' + startReview(open.start, open.startedAt) + doneList(preview);
+        (routeTest ? 'You have a TEST route open. Enter test mode to continue it, or cancel it to start real work.' : 'You have a real route open. Exit test mode to continue it.') + '</p>' + startReview(open.start, open.startedAt) +
+        (routeTest ? cancelTestHtml() : '') + doneList(preview);
       return (draft().endOpen ? endForm(open) : progressView(open)) + doneList(preview);
     }
     return startForm(preview) + doneList(preview);   // v34: routes don't need a clock-in
   }
   function paint(el, preview, force) {
-    if (!el) return; var key = JSON.stringify([preview, onClock(), allowTest, mine().map(function (r) { return [r.cid, r.startSync, r.finishSync, !!r.finish, r.server && r.server.end_post_status]; })]);
+    if (!el) return; clearStaleTests(); var key = JSON.stringify([preview, onClock(), allowTest, mine().map(function (r) { return [r.cid, r.startSync, r.finishSync, !!r.finish, r.server && r.server.end_post_status]; })]);
     if (!force && el.dataset.k === key) return; el.dataset.k = key; el.innerHTML = body(preview);
   }
   function repaint(force) { for (var id in mounts) paint($(id), mounts[id], force); }
@@ -110,11 +147,12 @@
     if (o && mi) { var m = D.miles(o.start.start_odometer, f.end_odometer); mi.textContent = m != null ? m + ' miles driven' : ''; }
     var sb = el.querySelector('[data-drv="start"]'); if (sb && !open) sb.disabled = D.validateStart(f, allowTest, false).length > 0;
     var fb = el.querySelector('[data-drv="finish"]'); if (fb && o) { fb.disabled = finishBlocked(f, o.start); if (C && lv) { lv.textContent = 'Check: ' + C.reconcile(f, o.start).text; } }
+    var lw = el.querySelector('[data-loose-wrap]'); if (lw && o) { var off = D.countsOff(f, o.start, !!C); lw.hidden = !off; if (!off && draft().looseOpen) { draft().looseOpen = false; var lc = el.querySelector('[data-loose-confirm]'); if (lc) lc.remove(); } }
   }
   document.addEventListener('input', function (ev) {
     var t = ev.target, h = holder(t); if (!h) return;
     var open = mine().some(function (r) { return isOpen(r) && !!r.preview === h.preview && r.startSync !== 'error'; }), d = draft(), f = open ? d.finish : d.start;
-    if (t.dataset.tote) f.totes[+t.dataset.tote][t.dataset.k] = t.value; else if (t.dataset.f) f[t.dataset.f] = t.value;
+    if (t.dataset.tote) f.totes[+t.dataset.tote][t.dataset.k] = t.value; else if (t.dataset.f === 'loose_thread_reason') d.looseReason = t.value; else if (t.dataset.f) f[t.dataset.f] = t.value;
     A.save(); live(h.el, open, f);
     if (t.tagName === 'SELECT' || (t.dataset.f === 'returned_packages' && (D.whole(f.returned_packages) > 0) !== !!h.el.querySelector('[data-f=returned_reasons]'))) { var y = window.scrollY, f2 = t.dataset.f; paint(h.el, h.preview, true); window.scrollTo(0, y); var n = h.el.querySelector('[data-f="' + f2 + '"]'); if (n && n.tagName === 'INPUT' && n.type !== 'radio') { n.focus(); try { n.setSelectionRange(n.value.length, n.value.length); } catch (e) {} } }
   });
@@ -143,6 +181,26 @@
       if (C && !o.preview) { try { o.finishCard = C.finishCard(o, me().full_name || me().name || ''); } catch (x) {} }
       A.save();
       var m = D.miles(o.start.start_odometer, o.finish.end_odometer); A.flash('Route finished — ' + m + ' miles.'); paint(h.el, h.preview, true); return sync();
+    }
+    if (a === 'loose') { d.looseOpen = true; A.save(); return paint(h.el, h.preview, true); }
+    if (a === 'looseback') { d.looseOpen = false; A.save(); return paint(h.el, h.preview, true); }
+    if (a === 'loosesave') {
+      var ol = mine().filter(function (x) { return isOpen(x) && !!x.preview === h.preview && x.startSync !== 'error'; })[0]; if (!ol) return;
+      if (!D.countsOff(d.finish, ol.start, !!C)) { d.looseOpen = false; A.save(); return paint(h.el, h.preview, true); }
+      var le = D.looseErrors(d.finish, ol.start); if (le.length) return err(le);
+      ol.finish = D.loosePayload(d.finish, ol.start, !!C, d.looseReason);
+      ol.finishedAt = new Date().toISOString(); ol.finishSync = 'pending'; ol.err = ''; d.finish = {}; d.endOpen = false; d.looseOpen = false; d.looseReason = '';
+      if (C && !ol.preview) { try { ol.finishCard = C.finishCard(ol, me().full_name || me().name || ''); } catch (x) {} }
+      A.save();
+      A.flash('Route closed with a Loose Thread. Marcia will check the delivery numbers.'); paint(h.el, h.preview, true); return sync();
+    }
+    if (a === 'canceltest' || a === 'canceltestno') { d.cancelAsk = a === 'canceltest'; A.save(); return paint(h.el, h.preview, true); }
+    if (a === 'canceltestyes') {
+      var ot = mine().filter(function (x) { return isOpen(x) && !!x.preview === h.preview && (x.startSync !== 'error' || isTestRoute(x)); })[0];
+      d.cancelAsk = false;
+      if (!ot || !isTestRoute(ot)) { A.save(); return paint(h.el, h.preview, true); }   // never on real routes
+      queueCancel(ot, 'driver');
+      A.save(); A.flash('Test route canceled.'); paint(h.el, h.preview, true); return sync();
     }
     var rr = mine().filter(function (x) { return x.cid === b.dataset.cid; })[0]; if (!rr) return;
     if (a === 'discard' && !window.confirm('Discard this route? It was not saved on the server.')) return;
@@ -174,10 +232,20 @@
         return call(Object.assign({ action: C && !r.preview ? 'route_card_finish' : 'route_finish', route_id: r.route_id, client_route_id: r.cid, finished_at_utc: r.finishedAt, card_png: r.finishCard || undefined }, r.finish)).then(function (j) { return handle(r, j, 'finish'); });
       });
     });
+    (db().routeCancels || []).forEach(function (c) {
+      jobs.push(function () {
+        if (c.sync !== 'pending' || c.email !== me().email) return true;
+        return call({ action: 'route_test_cancel', client_route_id: c.cid, route_id: c.route_id || undefined, why: c.why }).then(function (j) {
+          if (j.ok || /not a TEST route|Route not found/i.test(j.error || '') || /Unknown action/i.test(j.error || '')) { c.sync = 'done'; return true; }
+          if (j.authError) { A.authLost(); return false; }
+          return true;
+        });
+      });
+    });
     var chain = Promise.resolve(true);
     jobs.forEach(function (job) { chain = chain.then(function (ok) { return ok ? Promise.resolve(job()).catch(function () { return false; }) : false; }); });
     return chain.then(fin, fin);
-    function fin() { busy = false; A.save(); repaint(); }
+    function fin() { busy = false; if (db().routeCancels) db().routeCancels = db().routeCancels.filter(function (c) { return c.sync === 'pending'; }); A.save(); repaint(); }
   }
   function refresh() {   // learn allow_test and post status; recover an open route if this phone lost it
     if (!canSend() || Date.now() - lastToday < 30000) return; lastToday = Date.now();
@@ -185,6 +253,7 @@
       if (!j.ok) return; allowTest = j.allow_test !== false;
       if (window.WTPrefill) window.WTPrefill.take(j);   // v32: today's Hub list (only when the server sends it)
       (j.routes || []).forEach(function (sv) {
+        if (sv.status === 'canceled' || (db().routeCanceled && db().routeCanceled[sv.client_route_id])) return;
         var r = mine().filter(function (x) { return x.cid === sv.client_route_id; })[0];
         if (!r) { r = { cid: sv.client_route_id, email: me().email, preview: me().role === 'admin', startedAt: sv.started_at_utc, startSync: 'synced', route_id: sv.route_id,
           start: { route_name: sv.route_name, vehicle: sv.vehicle, start_odometer: sv.start_odometer, start_packages: sv.start_packages, totes: [], is_test: sv.is_test }, finish: null }; db().routes.push(r); }
